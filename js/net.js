@@ -11,6 +11,7 @@
  *   LFNet.rooms      online tables hosted by one of the pages: on claude.ai through
  *                    the page's live room, anywhere else through relays (relay.js)
  *   LFNet.socket()   a table on a Last Feather server: home Wi-Fi or internet
+ *   LFNet.near       phones on one Wi-Fi without internet: the page hosts (near.js)
  *   LFNet.nearby     the Android app: Bluetooth, and Wi-Fi hosting on the phone
  */
 (function (root) {
@@ -347,6 +348,69 @@
     return link;
   }
 
+  // ---- this page hosts, and the others are on a wire of some kind ------
+
+  /** send(peer, msg) goes out; link.hear(peer, msg), link.gone(peer) and link.back(peer) come in. */
+  function hosted(kind, o, send) {
+    const link = newLink(kind), joined = new Map(); // peer -> who they are
+    const opts = {
+      agent: o.agent, pace: o.pace || 1, save: o.save, tell: (p, m) => (p === 'here' ? link.on.no(m) : send(p, m)),
+      sync: (P, priv) => {
+        link.on.state(P, priv.get('here') || []);
+        for (const p of joined.keys()) send(p, { t: 'state', P, mine: priv.get(p) || [] });
+      },
+    };
+    const table = o.saved ? T.Table.load(o.saved, opts) : new T.Table(Object.assign(opts, { code: T.newCode() }));
+    link.table = table; link.code = table.code; link.host = true; link.info = {};
+    link.hear = (p, m) => {
+      if (m.t === 'join' || m.t === 'host') {
+        joined.set(p, 'r:' + m.tok);
+        send(p, { t: 'in', code: table.code });
+        table.join(p, { name: m.name, bird: m.bird, tok: 'r:' + m.tok });
+      } else if (joined.has(p)) table.hear(p, m);
+    };
+    link.gone = (p, forGood) => { table.gone(p); if (forGood) joined.delete(p); };
+    link.back = (p) => { const tok = joined.get(p); if (tok && table.seats.some((x) => x.tok === tok)) table.join(p, { tok }); };
+    link.seat = (who) => table.join('here', Object.assign({ tok: 'host' }, who));
+    link.send = (m) => table.hear('here', m);
+    link.close = () => table.close();
+    return link;
+  }
+
+  // ---- phones on one Wi-Fi, without internet ---------------------------
+
+  const near = {
+    get here() { return !!root.LFNear && root.LFNear.here; },
+    host(o) {
+      const air = root.LFNear.host(), link = hosted('near', o, air.send);
+      air.on.msg = link.hear; air.on.gone = (p) => link.gone(p); air.on.back = link.back;
+      link.air = air;
+      const close = link.close;
+      link.close = () => { close(); air.close(); };
+      return link;
+    },
+    /** line: what LFNear.join() gave, once it is ready. */
+    join(line, who) {
+      const link = newLink('near');
+      let closed = false;
+      const hello = () => line.send(Object.assign({ t: 'join', tok: id.get().tok }, who));
+      line.on.msg = (m) => {
+        if (m.t === 'in') link.code = m.code;
+        else if (m.t === 'state') link.on.state(m.P, m.mine);
+        else if (m.t === 'no') { if (m.out) link.close(); link.on.no(m); }
+      };
+      line.on.gone = (forGood) => {
+        if (closed) return;
+        if (forGood) { link.close(); link.on.no({ why: 'The host has closed the table, or the connection broke. Your seat is kept: scan the host\u2019s code again.', out: 1 }); } else link.on.status('wait');
+      };
+      line.on.back = () => { link.on.status('on'); hello(); };
+      link.send = (m) => { who = renamed(who, m); line.send(m); };
+      link.close = () => { if (closed) return; closed = true; line.close(); };
+      hello();
+      return link;
+    },
+  };
+
   // ---- the Android app -------------------------------------------------
 
   const nearby = {
@@ -354,32 +418,16 @@
     fn: () => {},
     /** Host on this phone: Bluetooth for people with the app, Wi-Fi for any browser. */
     host(o) {
-      const link = newLink('nearby');
-      const joined = new Set();
-      const send = (p, m) => root.LFNative.send(p, JSON.stringify(m));
-      const opts = {
-        save: o.save, tell: (p, m) => (p === 'here' ? link.on.no(m) : send(p, m)),
-        sync: (P, priv) => {
-          link.on.state(P, priv.get('here') || []);
-          for (const p of joined) send(p, { t: 'state', P, mine: priv.get(p) || [] });
-        },
-      };
-      const table = new T.Table(Object.assign(opts, { code: T.newCode() }));
-      link.table = table; link.code = table.code; link.host = true; link.info = {};
+      const link = hosted('nearby', o, (p, m) => root.LFNative.send(p, JSON.stringify(m)));
       this.fn = (e) => {
-        if (e.e === 'up') { Object.assign(link.info, e); if (link.on.info) link.on.info(link.info); }
-        else if (e.e === 'msg') {
-          let m;
-          try { m = JSON.parse(e.d); } catch (x) { return; }
-          if (m.t === 'join' || m.t === 'host') { joined.add(e.p); send(e.p, { t: 'in', code: table.code }); table.join(e.p, { name: m.name, bird: m.bird, tok: 'r:' + m.tok }); }
-          else if (joined.has(e.p)) table.hear(e.p, m);
-        } else if (e.e === 'close') { joined.delete(e.p); table.gone(e.p); }
+        if (e.e === 'up') { link.info = e; if (link.on.info) link.on.info(e); }
+        else if (e.e === 'msg') { let m; try { m = JSON.parse(e.d); } catch (x) { return; } if (m && typeof m === 'object') link.hear(e.p, m); }
+        else if (e.e === 'close') link.gone(e.p, true);
         else if (e.e === 'err') link.on.no({ why: e.why });
       };
       root.LFNative.host();
-      link.seat = (who) => table.join('here', Object.assign({ tok: 'host' }, who));
-      link.send = (m) => table.hear('here', m);
-      link.close = () => { table.close(); root.LFNative.stop(); this.fn = () => {}; };
+      const close = link.close;
+      link.close = () => { close(); root.LFNative.stop(); this.fn = () => {}; };
       return link;
     },
     /** Look for hosts over Bluetooth; found({name, addr, paired}) for each. */
@@ -413,5 +461,5 @@
   };
   root.LFNativeEvent = (e) => nearby.fn(typeof e === 'string' ? JSON.parse(e) : e);
 
-  root.LFNet = { local, rooms, socket, nearby, store, id };
+  root.LFNet = { local, rooms, socket, near, nearby, store, id };
 })(window);
