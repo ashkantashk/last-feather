@@ -182,7 +182,7 @@
           if (!pl.key || !pl.here) continue;
           x[short(pub)] = await seal(pl.key, { m: priv.get(pub) || [], a: pl.last, n: pl.note });
         }
-        const p = await squeeze(P);
+        const p = rooms.ns.relay ? JSON.stringify(P) : await squeeze(P); // relays take more, and iPhones before iOS 16.4 cannot unpack it
         if (v !== n || closed || !chan) return; // a newer state is on its way
         chan.room.presence({ g: { c: table.code, h: keys.pub, e: epoch, p, x } }).catch(() => {});
         const line = JSON.stringify([P.phase !== 'lobby', P.seats.length]);
