@@ -30,7 +30,7 @@
   const CHIRPS = ['Nice one', 'Ouch!', 'Hurry up!', 'Ha!', 'Oops', 'Who, me?', 'Good game', 'Well blown'];
   const LEVELS = [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard'], ['claude', 'Claude']];
   const HOUSE = [
-    ['stack', 'Pass the gust on', 'Answer a Gust with a Gust or a Storm. The total lands on the next player.'],
+    ['stack', 'Stack +2 and +4', 'Put a +2 or a +4 on a +2, or a +4 on a +4. The total lands on the first who adds nothing.'],
     ['doubt', 'Doubt a Storm', 'Playing a Storm while you hold the flock in play is a bluff. Caught, you draw 4. Doubted wrongly, they draw 6.'],
     ['magpie', 'Magpies', 'Eight cards that let you slip a feather to a rival.'],
     ['until', 'Draw until it fits', 'Keep drawing instead of passing after one feather.'],
@@ -77,6 +77,10 @@
       sheet.oncancel = (e) => { e.preventDefault(); if (!(o && o.firm)) close(null); };
       sheet.onclick = (e) => { if (e.target === sheet && !(o && o.firm)) close(null); };
       sheet.showModal();
+      // The first button gets the focus. Safari scrolls to it, and in a long window that is the very end;
+      // and a field would bring up the keyboard over everything else. Then the heading takes the focus.
+      const at = document.activeElement, head = sheet.querySelector('h2');
+      if (head && (sheet.scrollHeight > sheet.clientHeight + 1 || (at && at.tagName === 'INPUT' && at.id !== 'askname'))) { head.tabIndex = -1; head.focus({ preventScroll: true }); }
       sheet.scrollTop = 0;
     });
   }
@@ -398,7 +402,7 @@
     const opt = (k, title, text, extra) => (box[k] = h('div', { className: 'opt' }, h('button', { click: () => { kind = k; paint(); } }, h('b', null, title), (say[k] = h('small', null, text || ''))), extra));
     return ask((done) => {
       const all = [h('h2', null, 'How long do you play?'), opt('one', 'One round', 'First to lose every feather wins.'), opt('rounds', 'Rounds', '', stepper('rounds')), opt('points', 'Points', '', stepper('points')),
-        h('p', { className: 'small', style: 'margin:10px 2px 14px' }, 'Whoever goes out scores what the others still hold.'), h('button', { className: 'btn hot wide', click: () => done(1) }, 'Done')];
+        h('p', { className: 'small', style: 'margin:10px 2px 0' }, 'Whoever goes out scores what the others still hold.'), h('button', { className: 'more', style: 'margin-bottom:6px', click: guide }, 'What is each card worth?'), h('button', { className: 'btn hot wide', click: () => done(1) }, 'Done')];
       paint();
       return all;
     }).then(() => { // what is marked counts, however the sheet was closed
@@ -446,8 +450,9 @@
       const f = h('input', { id: 'birdname', maxLength: 14, autocomplete: 'off', spellcheck: false, dir: 'auto', enterkeyhint: 'done', placeholder: 'Name this bird', value: x ? (plain(x.n) ? '' : x.n) : me.name });
       const save = () => done({ name: f.value, bird });
       f.onkeydown = (e) => { if (e.key === 'Enter') save(); };
-      const pick = (e, b) => { bird = b; for (const y of e.currentTarget.parentNode.children) y.setAttribute('aria-pressed', String(y === e.currentTarget)); S.say(); };
-      return [h('h2', null, x && !mineFirst(s) ? x.n + '\u2019s bird' : 'Your bird'), h('label', { className: 'field' }, 'Name', f),
+      const kind = h('p', { className: 'kind', 'aria-live': 'polite' }, A.BIRDS[bird]);
+      const pick = (e, b) => { bird = b; kind.textContent = A.BIRDS[b]; for (const y of e.currentTarget.parentNode.children) y.setAttribute('aria-pressed', String(y === e.currentTarget)); S.say(); };
+      return [h('h2', null, x && !mineFirst(s) ? x.n + '\u2019s bird' : 'Your bird'), h('label', { className: 'field' }, 'Name', f), kind,
         h('div', { className: 'birds' }, A.BIRDS.map((n, b) => h('button', { 'aria-label': n + (taken.includes(b) ? ', taken' : ''), 'aria-pressed': String(b === bird), disabled: taken.includes(b), html: A.bird(b, 7), click: (e) => pick(e, b) }))),
         h('button', { className: 'btn hot wide', style: 'margin-top:14px', click: save }, 'Save')];
     }).then((r) => { if (r) dress(s, r.name, r.bird); });
@@ -612,6 +617,7 @@
     const fl = $('flock'), c = A.FLOCK[g.flock];
     fl.style.cssText = `--c:${c.c};--ink2:${c.ink}`;
     fl.replaceChildren(...flockTag(g.flock).childNodes);
+    $('sum').textContent = V.hit ? '+' + V.hit.n : '';
 
     drawMe(V);
     controls(P, mine);
@@ -638,6 +644,13 @@
   }
 
   function urgent(p, m) { if (p.phase === 'play' && P && P.phase === 'play' && cur >= 0 && !veil) controls(p, m, true); }
+
+  /** What is coming at me, and everything I can do about it. */
+  function blowing(hit, from, o) {
+    const mine = [['gust', '+2'], ['storm', '+4']].filter(([k]) => o.cards.some((id) => E.CARDS[id].k === k)).map((x) => x[1]).join(' or ');
+    const ways = [mine && 'put your ' + mine + ' on it', o.doubt && 'doubt it'].filter(Boolean).concat((mine || o.doubt ? 'or ' : '') + 'take ' + hit.n).join(', ');
+    return '+' + hit.n + ' from ' + from + '. ' + ways[0].toUpperCase() + ways.slice(1);
+  }
 
   let actKey = '';
   function controls(p, m, only) {
@@ -677,7 +690,7 @@
     else if (o.call && left === 2 && V.phase === 'play') out.push('Two cards left. Tap Last feather! before you play');
     else if (mineNow && left === 2 && V.called[cur] && o.cards.length) out.push('Ready. Play a card, and everyone hears you call');
     else if (mineNow) {
-      if (V.phase === 'hit') out.push(V.hit.k === 'storm' ? `A Storm from ${name(V.hit.from)}: ${V.hit.n} feathers` : `A Gust: ${V.hit.n} feathers blow at you`);
+      if (V.phase === 'hit') out.push(blowing(V.hit, name(V.hit.from), o));
       else if (V.phase === 'drawn') out.push('It fits. Play it, or keep it?');
       else if (o.cards.length) { out.push('Your turn: ', flockTag(V.flock)); if (top.f !== E.ANY) out.push(' or ' + (top.k === 'num' ? 'a ' + top.n : 'a ' + E.NAMES[top.k])); } else out.push('Nothing fits this time');
     } else if (cur < 0 && !mine.length) out.push('You are watching. ' + x.n + ' is on turn');
@@ -749,7 +762,8 @@
       h('div', { className: 'scroll' },
         D.LESSONS.map((L, i) => row(L.pic, (i + 1) + '. ' + L.title, L.about, () => lesson(i), tick(done.includes(i)))),
         h('h3', null, 'To look up'),
-        row('mixed', 'All cards at a glance', 'Every card, the last-card call, and points', howto),
+        row('mixed', 'All cards at a glance', 'What each one does, and stacking +2 and +4', howto),
+        row('C9', 'Points and penalties', 'What cards are worth, and what a forgotten call costs', guide),
         row('Kp', 'Ways to play, and inviting friends', 'Solo, one phone, or everyone on their own', modes)),
       h('div', { className: 'foot' }, h('button', { className: 'btn hot wide', click: () => (first < 0 ? solo() : lesson(first)) }, first < 0 ? 'Play a real game' : first ? 'Go on with lesson ' + (first + 1) : 'Start the demo')));
     go('learn');
@@ -823,7 +837,7 @@
       S.no();
       el.classList.remove('no'); void el.offsetWidth; el.classList.add('no');
       if (V.turn !== cur) note('Not your turn yet');
-      else if (V.phase === 'hit') note(P.rules.stack ? 'Only a Gust or a Storm answers this' : 'Take the feathers');
+      else if (V.phase === 'hit') note(!P.rules.stack ? 'Take the feathers' : V.hit.k === 'gust' ? 'Only a +2 or a +4 goes on a +2' : 'Only a +4 goes on a +4');
       else if (V.phase === 'drawn') note('Play the feather you drew, or keep it');
       else note('It has to match ' + E.FLOCKS[V.flock] + (E.CARDS[V.top].f === E.ANY ? '' : ' or the ' + (E.CARDS[V.top].k === 'num' ? 'number' : 'action')));
       return;
@@ -906,10 +920,14 @@
       if (viewNow() !== 'over') { go('over'); S.win(); fluff(34); }
       return;
     }
-    const left = (s) => h('div', { className: 'left', html: g.hands[s].slice().sort(E.byHand).map((c) => A.card(c)).join('') });
+    const left = (s) => { // the cards that are left, and what they come to
+      const x = h('div', { className: 'left', html: g.hands[s].slice().sort(E.byHand).map((c) => A.card(c)).join('') });
+      x.append(h('b', null, '= ' + g.hands[s].reduce((n, c) => n + E.CARDS[c].p, 0)));
+      return x;
+    };
     fill($('over'),
       long() && (g.done || g.round >= (P.rules.rounds || Infinity)) ? h('p', { className: 'sum' }, g.done ? some(g.scores[w], 'point') + ' after ' + some(g.round, 'round') : 'Level at the top, so one more round decides') : null,
-      h('div', { className: 'list' }, standing((y, s) => (s !== g.winner ? left(s) : h('small', null, !long() ? 'First to lose every feather' : 'Out of feathers: +' + g.won)))),
+      h('div', { className: 'list' }, standing((y, s) => (s !== g.winner ? left(s) : h('small', null, !long() ? 'First to lose every feather' : 'Out of feathers: +' + g.won))), h('button', { className: 'more', click: guide }, 'What is each card worth?')),
       h('button', { className: 'btn hot wide', id: 'again', click: () => { S.wake(); link.send({ t: 'next' }); } }, g.done ? 'Play again' : 'Next round'),
       amHost() ? h('button', { className: 'btn line wide low', click: async () => { if (!more || await stop()) link.send({ t: 'lobby' }); } }, more ? 'Stop the match' : way === 'solo' ? 'Change rivals or rules' : 'Change the table') : null);
     cur = alone ? mine[0].s : -1;
@@ -1016,7 +1034,7 @@
     const fresh = b && Date.now() - b.t < 6 * 3600e3;
     $('go-resume').hidden = !fresh;
     if (fresh) $('go-resume').firstChild.textContent = b.way === 'nearby' ? 'Back to your nearby table' : b.way === 'online' ? 'Back to table ' + b.code : b.match ? 'Back to your match' : 'Back to your last round';
-    drawWires([[3, 6], [0, 4], [6, 1], [9, 7]].map(([bird, k], i) => ({ s: i, n: '', b: bird, count: k, badge: '' })), { dir: 1, blow: true });
+    drawWires([[10, 6], [0, 4], [6, 1], [11, 7]].map(([bird, k], i) => ({ s: i, n: '', b: bird, count: k, badge: '' })), { dir: 1, blow: true });
     $('mybirdpick').innerHTML = A.bird(me.bird, 7);
     go('home');
   }
@@ -1286,18 +1304,53 @@
       h('h3', null, 'Cards that do something'),
       line(f(0, 'perch'), 'Perch', 'The next player misses a turn.'),
       line(f(1, 'cross'), 'Crosswind', 'The wind turns, and with it the order of play. With two players you go again.'),
-      line(f(2, 'gust'), 'Gust', 'The next player draws 2 and misses a turn, or passes it on with another Gust.'),
+      line(f(2, 'gust'), 'Gust', 'The next player draws 2 and misses a turn, unless they put a +2 or a +4 on it.'),
       line(f(3, 'magpie'), 'Magpie', 'Slip one of your own feathers to a rival. You always keep at least one.'),
       line(f(4, 'mixed'), 'Mixed flock', 'Fits on anything. You choose the flock.'),
-      line(f(4, 'storm'), 'Storm', 'Fits on anything. You choose the flock and the next player draws 4. If they doubt you and you held the old flock, you draw 4 instead. If you did not, they draw 6.'),
+      line(f(4, 'storm'), 'Storm', 'Fits on anything. You choose the flock and the next player draws 4 and misses a turn. If they doubt you and you held the old flock, you draw 4 instead. If you did not, they draw 6.'),
+      h('h3', null, 'Stacking +2 and +4'),
+      P && !P.rules.stack ? h('p', null, 'This table plays without stacking: whoever is hit draws.') : [
+        h('div', { className: 'stacks' }, [['gust', 'gust'], ['gust', 'storm'], ['storm', 'storm'], ['storm', 'gust']].map(([low, top]) => {
+          const no = low === 'storm' && top === 'gust', sign = (k) => (k === 'gust' ? '+2' : '+4');
+          return h('div', { className: no ? 'not' : '' }, h('div', { html: A.card(f(low === 'gust' ? 2 : 4, low)) + A.card(f(top === 'gust' ? 0 : 4, top)) }), h('b', null, sign(top) + ' on ' + sign(low)), h('small', null, no ? 'No' : 'Yes'));
+        })),
+        h('p', null, 'The numbers add up: a +4 on a +2 makes 6. The first who adds nothing draws them all and misses a turn. A +4 used this way cannot be doubted.')],
       h('h3', null, 'Last feather!'),
       h('p', null, 'When you hold two cards and one of them fits, a yellow button appears: Last feather! Tap it, then play, and everyone hears you. A Magpie can take you from three cards to one; then the button is in its window.'),
-      h('p', { style: 'margin-top:8px' }, 'The game only lets you call when it is true. If you forget, anyone can catch you until the next player moves, and you draw 2. You can still tap it late, as long as nobody has caught you.'),
+      h('p', { style: 'margin-top:8px' }, 'The game only lets you call when it is true. If you forget, anyone can catch you until the next player moves, and you draw 2.'),
       h('h3', null, 'Points'),
       h('p', null, 'Whoever goes out scores what the others still hold: numbers at face value, action cards 20, wild cards 50.'),
       h('p', { style: 'margin-top:8px' }, 'Before you deal, choose Play for: one round, a number of rounds (most points wins), or a number of points (first to reach it wins).'),
+      h('button', { className: 'btn wide', style: 'margin-top:14px', click: guide }, 'Points and penalties'),
       h('button', { className: 'btn hot wide', style: 'margin-top:16px', click: () => done(1) }, 'Got it'),
       way === 'demo' || viewNow() === 'learn' ? null : h('button', { className: 'btn line wide', style: 'margin-top:8px', click: () => done('learn') }, 'Try it in the demo')]).then((x) => { if (x === 'learn') (link ? leave().then(() => { if (!link) learn(); }) : learn()); });
+  }
+
+  /** What each card is worth, and what mistakes cost, by the rules of this table if there is one. */
+  function guide() {
+    S.wake();
+    const r = (P && P.rules) || E.RULES;
+    const cards = (list) => list.map((x) => A.card(D.card(x))).join('');
+    const worth = (list, n, text) => h('div', { className: 'worth' }, h('div', { html: cards(list) }), h('p', null, h('b', null, n), text));
+    const cost = (what, n, lost) => h('div', { className: 'cost' }, h('p', null, what, lost ? h('small', null, 'and you miss a turn') : null), h('b', null, n));
+    return ask((done) => [
+      h('h2', null, 'Points and penalties'),
+      h('h3', null, 'What each card is worth'),
+      worth(['F0', 'K5', 'C9'], '0 to 9', 'Number cards count what they show.'),
+      worth(['Fp', 'Kx', 'Cg'].concat(r.magpie ? 'Rm' : []), '20 each', 'Perch, Crosswind, Gust (+2)' + (r.magpie ? ', Magpie.' : '.')),
+      worth(['mixed', 'storm'], '50 each', 'Mixed flock, Storm (+4).'),
+      h('p', { style: 'margin-top:12px' }, 'Whoever goes out first scores all the cards that the others still hold. If Mette goes out while you hold these, she gets 77 points:'),
+      worth(['R7', 'Cg', 'storm'], '7 + 20 + 50', '= 77 points'),
+      h('h3', null, 'If you forget \u201cLast feather!\u201d'),
+      h('p', null, 'Say it before you play the card that leaves you one. If you forget:'),
+      h('ol', { className: 'steps' }, ['Until the next player moves, anyone can tap Catch. You draw 2 cards, and they count as points against you too.',
+        'If you notice it first, tap Last feather! and you are safe.', 'Once the next player has played or drawn, nobody can catch you any more.'].map((x) => h('li', null, x))),
+      h('p', { className: 'small' }, 'Computer birds watch you as well. Easy ones seldom notice, hard ones nearly always do.'),
+      h('h3', null, 'What else costs you cards'),
+      cost('A Gust lands on you', '2 cards', 1), cost('A Storm lands on you', '4 cards', 1),
+      r.stack ? cost('A stack of +2 and +4 lands on you', 'the sum', 1) : null,
+      r.doubt ? [cost('Your Storm was a bluff, and it was doubted', '4 cards'), cost('You doubted an honest Storm', '6 cards', 1)] : null,
+      h('button', { className: 'btn hot wide', style: 'margin-top:16px', click: () => done(1) }, 'Got it')]);
   }
 
   // ---- wiring ----------------------------------------------------------

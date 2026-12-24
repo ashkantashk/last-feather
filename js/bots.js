@@ -356,6 +356,7 @@
     return [
       'You are ' + names[seat] + ', a player in a card game called Last Feather. Be the first to empty your hand.',
       'A card fits if it matches the flock in play, or the number or action on top. Wild cards always fit.',
+      V.rules.stack && 'A Gust can be answered with a Gust or a Storm, a Storm only with a Storm; the total passes on to the next player.',
       'Cards left in rivals\' hands score for the winner: numbers at face value, actions 20, wild 50.',
       goal && goal + ' Points so far: ' + names.slice(0, V.n).map((x, s) => (s === seat ? 'you' : x) + ' ' + V.scores[s]).join(', ') + '.',
       '',

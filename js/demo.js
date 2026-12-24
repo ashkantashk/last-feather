@@ -78,7 +78,7 @@
       ],
     },
     {
-      title: 'The Storm', about: '+4, and when to doubt it', pic: 'storm',
+      title: 'The Storm', about: '+4, doubting it, and stacking on a +2', pic: 'storm',
       steps: [
         { lay: { top: 'C4', turn: GUS, hands: [['R2', 'F5', 'K1', 'F3', 'storm'], ['R8', 'K4', 'C2', 'F9', 'R0'], ['storm', 'C8', 'K6', 'F2', 'R5']], next: ['K7', 'F8', 'K2', 'F6'] } },
         { say: 'A Storm fits on anything, and the next player draws 4. But you may only play it if you hold no card of the colour in play.', look: ['#flock'] },
@@ -89,7 +89,11 @@
         { bot: GUS, m: { a: 'play', c: 'C8' }, say: 'Gus had a Canary all along.' },
         { say: 'Now your own Storm. You hold no Canary, so it is allowed. Tap it and choose a colour.', want: plays('storm'), glow: ['storm'] },
         { bot: METTE, m: { a: 'doubt' }, say: 'Mette does not believe you.' },
-        { end: true, say: 'You were honest, so Mette draws 6. Keep a Storm for when a rival is nearly out.' },
+        { say: 'You were honest, so Mette draws 6. Keep a Storm for when a rival is nearly out.' },
+        { lay: { top: 'K5', turn: GUS, hands: [['storm', 'F3', 'C2', 'R8'], ['K4', 'C7', 'R1', 'F9'], ['Kg', 'C6', 'R3', 'F0']], next: ['K7', 'F8', 'K2', 'F6', 'C1', 'R5'] } },
+        { bot: GUS, m: { a: 'play', c: 'Kg' }, say: 'One more trick. Gus plays a Gust at you: +2.' },
+        { say: 'Pass them on instead: a +2 or a +4 goes on top, and the numbers add up. Tap your Storm.', want: plays('storm'), glow: ['storm'], hint: 'Put your Storm on it this time' },
+        { end: true, say: '2 and 4 make 6, and Mette draws them all. A +2 goes on a +2 only. A +4 goes on both.' },
       ],
     },
     {

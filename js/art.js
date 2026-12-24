@@ -120,7 +120,14 @@
   const eye = (x, y, r, iris, p) => `<g class="eye"><circle cx="${x}" cy="${y}" r="${r}" fill="${iris}"/><circle class="pupil" cx="${x}" cy="${y + r * 0.12}" r="${p}" fill="#15131f"/><circle cx="${x - p * 0.35}" cy="${y - p * 0.35}" r="${p * 0.34}" fill="#fff"/></g>`;
   const eyes = (y, dx, r, iris, p) => eye(70 - dx, y, r, iris, p) + eye(70 + dx, y, r, iris, p);
 
-  // name, feathers (two tones), body, head/top behind the body, details in front, feet
+  // Feathers of the fan. Drawn upright, tip near y = 2; most birds wear the plain one.
+  const plain = (c) => `<path d="M70 60C58 48 57 24 70 2 83 24 82 48 70 60Z" fill="${c}"/><path d="M70 64V12" stroke="#fffaf2" stroke-opacity=".55" stroke-width="1.8" stroke-linecap="round"/>`;
+  const tipped = (tip) => (c) => plain(c) + `<path d="M70 2C65.5 8.5 62.5 14.5 61 20q9 5 18 0C77.5 14.5 74.5 8.5 70 2Z" fill="${tip}"/>`;
+  const flame = (c) => `<path d="M70 62C57 53 53 37 61 22 62 28 65 31 68 31 65 19 70 9 80 0 78 11 85 19 85 32 85 45 80 55 70 62Z" fill="${c}"/><path d="M70 60C64 52 64 42 71 32 76 41 76 52 70 60Z" fill="#ffe59a"/>`;
+  const eyed = (c) => `<path d="M70 62C58 48 57 24 70 2 83 24 82 48 70 62Z" fill="${c}"/><ellipse cx="70" cy="22" rx="8.6" ry="11.5" fill="#f0c247"/><ellipse cx="70" cy="23.5" rx="6.2" ry="8.4" fill="#19b7c2"/><ellipse cx="70" cy="25.5" rx="3.7" ry="5" fill="#1d2f8a"/>`;
+  const jewel = (c) => plain(c) + '<path d="M70 9c-5 8-5 14 0 18 5-4 5-10 0-18Z" fill="#fff3d6"/><circle cx="70" cy="20.5" r="2.6" fill="#4d2587"/>';
+
+  // name, feathers (two tones or more, and their shape), body, head/top behind the body, details in front
   const BIRDS = [
     { name: 'Owl', fan: ['#a8714a', '#7b4c30'], body: '#8f5d3d', skin: 1,
       top: '<path d="M38 52L36 20L62 38ZM102 52l2-32-26 18Z" fill="#6d4329"/>',
@@ -169,14 +176,59 @@
       belly: '',
       wing: ['#f8c4b4'],
       face: `${eyes(62, 17, 7, '#ffffff', 5)}<circle cx="45" cy="78" r="6" fill="#f9a48f" opacity=".7"/><circle cx="95" cy="78" r="6" fill="#f9a48f" opacity=".7"/><path d="M59 70c2-6 20-6 22 0 1 9-4 16-11 23-7-7-12-14-11-23Z" fill="#4b4357"/><path d="M62 69c3-3 13-3 16 0-3 4-13 4-16 0Z" fill="#6d6480"/>` },
+    { name: 'Phoenix', fan: ['#ffab26', '#f04a1a'], quill: flame, body: '#dd3517',
+      top: '<path d="M52 50C38 42 36 28 44 15c1 7 4 10 8 11 0-8 3-14 9-19 0 8 3 13 6 20Z" fill="#f04a1a"/><path d="M88 50c14-8 16-22 8-35-1 7-4 10-8 11 0-8-3-14-9-19 0 8-3 13-6 20Z" fill="#f04a1a"/><path d="M70 50C56 42 54 26 62 13c1 6 3 9 7 9-1-8 1-15 6-21 0 9 7 15 9 25 2 11-4 20-14 24Z" fill="#ffab26"/><path d="M70 48c-6-7-6-16 1-25 6 8 6 18-1 25Z" fill="#ffe59a"/>',
+      belly: '<path d="M70 129c-21 0-31-11-31-25 6 5 10 3 12-4 3 7 7 7 10 0 1-5 5-10 9-14 4 4 8 9 9 14 3 7 7 7 10 0 2 7 6 9 12 4 0 14-10 25-31 25Z" fill="#ffab26"/><path d="M70 129c-13 0-19-7-19-16 5 4 8 2 10-3 3 4 6 1 9-6 3 7 6 10 9 6 2 5 5 7 10 3 0 9-6 16-19 16Z" fill="#ffe59a"/>',
+      wing: ['#b02410', '#ffab26'],
+      face: `<path d="M70 50c17 0 30 6 33 18-8 1-13 4-17 8-5 5-10 6-16 6s-11-1-16-6c-4-4-9-7-17-8 3-12 16-18 33-18Z" fill="#ffc94a"/>${eyes(64, 17, 8, '#fff8e4', 4.7)}<path d="M42 51l19 7M98 51l-19 7" stroke="#8d1d0b" stroke-width="5" stroke-linecap="round"/><path d="M59 69h22c0 9-4 15-11 21-7-6-11-12-11-21Z" fill="#7c260f"/><path d="M59 69h22l-11 7Z" fill="#a83c1c"/>` },
+    { name: 'Eagle', fan: ['#6d4c36', '#3f2a1e'], quill: tipped('#fffaf0'), body: '#503626',
+      belly: '<g stroke="#7d5a42" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M49 104l5 5 5-5M65 100l5 5 5-5M81 104l5 5 5-5M57 116l5 5 5-5M73 116l5 5 5-5"/></g>',
+      wing: ['#3a261a', '#8a6549'],
+      face: `<path d="M70 32c24 0 37 14 39 35 1 9-2 15-7 20l-6-8-5 14-8-9-6 13-7-10-7 10-6-13-8 9-5-14-6 8c-5-5-8-11-7-20 2-21 15-35 39-35Z" fill="#fffaf0"/>${eyes(63, 18, 8.5, '#ffcf3d', 4.5)}<path d="M39 49l23 8M101 49l-23 8" stroke="#8b6c50" stroke-width="6" stroke-linecap="round"/><path d="M55 70c3-7 27-7 30 0 2 8-1 14-6 17 1 6-3 11-8 15-1-5-3-8-7-10-6-4-11-12-9-22Z" fill="#f6a51a"/><path d="M55 70c3-7 27-7 30 0 1 3 1 6 0 8-7-5-23-5-30 0-1-2-1-5 0-8Z" fill="#ffc64d"/><path d="M63 71v2.500M77 71v2.5" stroke="#a8660a" stroke-width="2.6" stroke-linecap="round"/>` },
+    { name: 'Peacock', fan: ['#1fa673', '#12775d'], quill: eyed, body: '#1b5fb3',
+      top: [-40, -20, 0, 20, 40].map((a) => `<g transform="rotate(${a} 70 52)"><path d="M70 50V14" stroke="#0e3f7d" stroke-width="2.6"/><circle cx="70" cy="11" r="5.2" fill="#19b7c2"/><circle cx="70" cy="11" r="2.3" fill="#f0c247"/></g>`).join(''),
+      belly: '<path d="M70 82c22 0 32 10 32 25s-13 22-32 22-32-7-32-22 10-25 32-25Z" fill="#2577cf"/><g stroke="#19b7c2" stroke-width="3" stroke-linecap="round" fill="none"><path d="M48 101q6 6 11 0M64.5 97q5.5 6 11 0M81 101q5 6 11 0M56 113q6 6 11 0M73 113q6 6 11 0"/></g>',
+      wing: ['#a97b43', '#ecd3a0'],
+      face: `<path d="M37 58c4-12 24-13 28-1 1 13-3 19-13 20-9 0-17-8-15-19ZM103 58c-4-12-24-13-28-1-1 13 3 19 13 20 9 0 17-8 15-19Z" fill="#fffaf2"/><path d="M37 64q14 7 28-3M103 64q-14 7-28-3" stroke="#0e2f63" stroke-width="3.5" fill="none"/>${eyes(63, 18, 6.8, '#ffffff', 5)}<path d="M60 70h20c0 7-4 12-10 16-6-4-10-9-10-16Z" fill="#d9cdb8"/><path d="M60 70h20l-10 6Z" fill="#f3ead8"/>` },
+    { name: 'Simurgh', fan: ['#16a3a3', '#f2b632', '#d13262'], quill: jewel, body: '#6838a6',
+      top: '<path d="M60 52C42 52 26 42 22 22c9 1 14 6 17 13 0-9 3-16 9-22 5 10 6 18 5 24 5 3 8 8 7 15Z" fill="#16a3a3"/><path d="M80 52c18 0 34-10 38-30-9 1-14 6-17 13 0-9-3-16-9-22-5 10-6 18-5 24-5 3-8 8-7 15Z" fill="#16a3a3"/><path d="M70 52C58 40 59 18 70 1c11 17 12 39 0 51Z" fill="#f2b632"/><path d="M70 40c-5-6-5-15 0-22 5 7 5 16 0 22Z" fill="#d13262"/>',
+      belly: '<path d="M70 86c22 0 31 9 31 22s-13 21-31 21-31-8-31-21 9-22 31-22Z" fill="#8a58c9"/><g fill="#f2b632"><path d="M47 99h11c0 7-2 10-5.5 13-3.5-3-5.5-6-5.5-13ZM64.5 96h11c0 8-2 11-5.5 14-3.5-3-5.5-6-5.5-14ZM82 99h11c0 7-2 10-5.5 13-3.5-3-5.5-6-5.5-13Z"/></g><g fill="#16a3a3"><path d="M56 112h10c0 6-2 9-5 12-3-3-5-6-5-12ZM74 112h10c0 6-2 9-5 12-3-3-5-6-5-12Z"/></g>',
+      wing: ['#4c2585', '#f2b632'],
+      face: `<path d="M70 47c20 0 30 9 31 22-9 0-13 4-17 8-4 5-9 6-14 6s-10-1-14-6c-4-4-8-8-17-8 1-13 11-22 31-22Z" fill="#8a58c9"/>${eyes(63, 17, 7.6, '#fff8e4', 4.8)}<path d="M36 60c6-9 19-11 26-3M104 60c-6-9-19-11-26-3" stroke="#2c1155" stroke-width="4.5" stroke-linecap="round" fill="none"/><circle cx="70" cy="54" r="3.6" fill="#16a3a3"/><path d="M59 69h22c1 9-3 14-7 18 0 3-1 6-4 9-2-3-3-6-4-9-4-4-8-9-7-18Z" fill="#f2b632"/><path d="M59 69h22c0 3 0 5-1 7-6-4-14-4-20 0-1-2-1-4-1-7Z" fill="#ffd976"/>` },
+    { name: 'Macaw', fan: ['#2b6bd6', '#f7c331'], body: '#de3030',
+      belly: '<path d="M70 90c21 0 30 8 30 20s-13 19-30 19-30-7-30-19 9-20 30-20Z" fill="#f0584a"/>',
+      wing: ['#2b6bd6', '#f7c331'],
+      face: `<ellipse cx="50" cy="66" rx="16" ry="17" fill="#fff7ee"/><ellipse cx="90" cy="66" rx="16" ry="17" fill="#fff7ee"/><g stroke="#de3030" stroke-width="2" stroke-linecap="round"><path d="M41 74l9 2M42 79l8 1M99 74l-9 2M98 79l-8 1"/></g>${eyes(62, 19, 7, '#fff0a6', 4.7)}<path d="M54 66c1-12 31-12 32 0 1 12-3 19-10 24-1 5-3 9-6 12-3-3-5-7-6-12-7-5-11-12-10-24Z" fill="#26202c"/><path d="M54 66c1-12 31-12 32 0 0 6-1 11-3 15-7-6-19-6-26 0-2-4-3-9-3-15Z" fill="#f6ead4"/>` },
+    { name: 'Penguin', fan: ['#b3bfd0', '#8391a8'], body: '#94a2b8',
+      belly: '<path d="M70 86c22 0 32 9 32 23s-13 20-32 20-32-6-32-20 10-23 32-23Z" fill="#c3cddb"/>',
+      wing: ['#74839b'],
+      face: `<path d="M70 32c25 0 39 16 40 40 0 7-2 11-5 15-7-6-22-8-35-8s-28 2-35 8c-3-4-5-8-5-15 1-24 15-40 40-40Z" fill="#1e2433"/><path d="M53 50c11 0 17 8 17 18 0 13-7 21-18 21s-18-8-18-20 8-19 19-19ZM87 50c-11 0-17 8-17 18 0 13 7 21 18 21s18-8 18-20-8-19-19-19Z" fill="#fbfaf5"/>${eyes(66, 16, 6.4, '#fbfaf5', 5.6)}<path d="M61 72h18l-9 13Z" fill="#2b3040"/><path d="M61 72h18l-9 5Z" fill="#59627a"/><circle cx="46" cy="80" r="4.5" fill="#f8b9a6"/><circle cx="94" cy="80" r="4.5" fill="#f8b9a6"/>` },
+    { name: 'Rooster', fan: ['#1f9068', '#12514f'], body: '#e58b2c',
+      belly: '<path d="M70 129c-21 0-31-9-32-23l8 6 5-12 8 11 11-13 11 13 8-11 5 12 8-6c-1 14-11 23-32 23Z" fill="#f8c061"/>',
+      wing: ['#a5451b', '#f8c061'],
+      face: `<path d="M46 47C36 40 38 26 49 27 49 13 63 9 69 19 74 6 90 9 89 22c11-3 17 9 8 17 3 5 0 9-4 11-14-7-32-8-47-3Z" fill="#dc2b2b"/><path d="M43 60c9-10 45-10 54 0 3 14-7 20-27 20s-30-6-27-20Z" fill="#dc2b2b"/>${eyes(62, 16, 7, '#fff2c9', 4.7)}<path d="M62 82c-7 6-8 17-1 19 6 0 8-9 5-19ZM78 82c7 6 8 17 1 19-6 0-8-9-5-19Z" fill="#dc2b2b"/><path d="M58 69h24c-1 8-6 14-12 18-6-4-11-10-12-18Z" fill="#f8c33a"/><path d="M58 69h24l-12 7Z" fill="#ffe08a"/>` },
+    { name: 'Duck', fan: ['#d3cbbc', '#8f8574'], body: '#bdb2a0',
+      belly: '<path d="M70 84c25 0 38 8 40 13-4 22-19 32-40 32s-36-10-40-32c2-5 15-13 40-13Z" fill="#7e4830"/>',
+      wing: ['#988c7a', '#3a66cc'],
+      face: `<path d="M70 32c25 0 38 16 39 39 0 8-2 13-6 18-9-4-21-6-33-6s-24 2-33 6c-4-5-6-10-6-18 1-23 14-39 39-39Z" fill="#1b8458"/><path d="M39 89c9-4 20-6 31-6s22 2 31 6" stroke="#fffaf2" stroke-width="5.5" stroke-linecap="round" fill="none"/>${eyes(57, 17, 6.8, '#ffffff', 5)}<path d="M47 73c3-9 14-8 23-8s20-1 23 8c2 8-9 13-23 13s-25-5-23-13Z" fill="#f5b22a"/><path d="M50 76q20 7 40 0" stroke="#a96f07" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M64 69.500v1.500M76 69.500v1.5" stroke="#a96f07" stroke-width="2.6" stroke-linecap="round"/>` },
+    { name: 'Hummingbird', fan: ['#2ed3a6', '#0f8c7d'], body: '#12a383',
+      top: '<path d="M54 44C50 34 54 24 64 20c-1 6 1 9 4 11 1-7 5-12 12-14-1 7 2 12 4 17 1 4 0 8-2 11Z" fill="#0f8c7d"/>',
+      belly: '<path d="M70 92c21 0 30 7 30 18s-13 19-30 19-30-8-30-19 9-18 30-18Z" fill="#e3f7ec"/><path d="M70 74c15 4 26 12 29 22-3 5-7 6-10 4-1 5-6 8-10 5-2 5-6 6-9 6s-7-1-9-6c-4 3-9 0-10-5-3 2-7 1-10-4 3-10 14-18 29-22Z" fill="#cf1f6a"/><g stroke="#ff86bb" stroke-width="2.4" stroke-linecap="round" fill="none"><path d="M53 92q4 4 8 0M66 92q4 4 8 0M79 92q4 4 8 0M59.5 100q4 4 8 0M72.5 100q4 4 8 0"/></g>',
+      wing: ['#0c7768', '#a3f2da'],
+      face: `<path d="M38 60c4-10 14-14 24-12M102 60c-4-10-14-14-24-12" stroke="#a3f2da" stroke-width="4.5" stroke-linecap="round" fill="none"/>${eyes(64, 17, 7.8, '#ffffff', 5.5)}<path d="M62 71c3-5 11-6 16-2l42 13-43-4c-6 3-13 0-15-7Z" fill="#262b35"/><path d="M70 71l34 8" stroke="#6b7590" stroke-width="1.8" stroke-linecap="round"/>` },
+    { name: 'Pelican', fan: ['#f6e2ca', '#dfb993'], body: '#fdf2e3', line: '#e9d2b4',
+      top: '<path d="M58 44C50 32 50 20 58 10c1 7 3 10 6 13 0-8 3-14 8-18 0 9 2 12 4 18 2-3 4-5 8-7-1 10-4 20-9 28Z" fill="#dfb993"/>',
+      belly: '',
+      wing: ['#dcb48c', '#7d6a59'],
+      face: `<ellipse cx="51" cy="58" rx="12.5" ry="11.5" fill="#f8c65a"/><ellipse cx="89" cy="58" rx="12.5" ry="11.5" fill="#f8c65a"/>${eyes(57, 18, 7, '#ffffff', 5)}<path d="M46 72c4-7 44-7 48 0 3 24-7 44-24 44S43 96 46 72Z" fill="#f9b54c"/><path d="M52 82c2 14 8 25 18 28M88 82c-2 14-8 25-18 28" stroke="#e08a24" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M61 64h18l-3 44c-.8 6-11.2 6-12 0Z" fill="#ee7f2a"/><path d="M64 70l1.5 32" stroke="#ffb878" stroke-width="3" stroke-linecap="round"/>` },
   ];
 
   /** The fan: one feather per card, up to 16; the fewer, the balder. */
-  function fan(n, tone) {
+  function fan(n, tone, quill) {
     const k = Math.min(n, 16), step = Math.min(15, 176 / Math.max(1, k - 1)), out = [];
     for (let i = 0; i < k; i++) {
       const a = (i - (k - 1) / 2) * step;
-      out.push(`<g transform="rotate(${a.toFixed(1)} 70 96)"><path d="M70 60C58 48 57 24 70 2 83 24 82 48 70 60Z" fill="${tone[i % 2]}"/><path d="M70 64V12" stroke="#fffaf2" stroke-opacity=".55" stroke-width="1.800" stroke-linecap="round"/></g>`);
+      out.push(`<g transform="rotate(${a.toFixed(1)} 70 96)">${(quill || plain)(tone[i % tone.length])}</g>`);
     }
     return out.join('');
   }
@@ -194,7 +246,7 @@
       : b.belly;
     const w = bald ? wing(dark) : wing(b.wing[0], b.wing[1]);
     const shade = 'M111 83C112 113 95 129 70 129C58 129 48 125 41 119C74 122 98 100 98 50C106 58 110 70 111 83Z';
-    return `<svg class="bird" viewBox="0 0 140 150" aria-hidden="true"><g class="fan">${fan(n, b.fan)}</g><g class="bod">
+    return `<svg class="bird" viewBox="0 0 140 150" aria-hidden="true"><g class="fan">${fan(n, b.fan, b.quill)}</g><g class="bod">
       <path d="M58 126v9M52 137c2-3 4-3 6-2 2-1 4-1 6 2M82 126v9M76 137c2-3 4-3 6-2 2-1 4-1 6 2" stroke="#e78a2b" stroke-width="4" stroke-linecap="round" fill="none"/>
       ${bald ? '' : b.top || ''}<path d="${BODY}" fill="${bald ? skin : b.body}"${b.line && !bald ? ` stroke="${b.line}" stroke-width="2"` : ''}/>${tuck}
       <path d="${shade}" fill="#1a0f2e" opacity=".12"/>${w}${b.face}${

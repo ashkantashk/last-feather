@@ -25,9 +25,10 @@
   'use strict';
 
   const MAX = 8;
-  const BIRDS = 10;           // how many bird drawings there are
+  const BIRDS = 20;           // how many bird drawings there are
   const CHIRPS = 8;           // how many quick phrases there are
-  const BOT_NAMES = ['Odd', 'Pip', 'Mette', 'Hugo', 'Rosa', 'Gus', 'Toco', 'Jaya', 'Bo', 'Frida'];
+  const BOT_NAMES = ['Odd', 'Pip', 'Mette', 'Hugo', 'Rosa', 'Gus', 'Toco', 'Jaya', 'Bo', 'Frida', // one for each bird
+    'Ember', 'Atlas', 'Juno', 'Sima', 'Rio', 'Nils', 'Rufus', 'Dot', 'Zuzu', 'Perla'];
   const AWAY = 12000;         // after this long without a player, a bot plays for them
 
   const seed = () => {
