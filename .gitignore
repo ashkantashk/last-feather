@@ -1,0 +1,7 @@
+node_modules/
+__pycache__/
+android/build/
+*.keystore
+*.idsig
+last-feather.apk
+.DS_Store

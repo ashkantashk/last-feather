@@ -1,0 +1,9 @@
+# For https://render.com: New > Blueprint, then pick the repository with this folder.
+services:
+  - type: web
+    name: last-feather
+    runtime: node
+    plan: free
+    buildCommand: "true"
+    startCommand: node server/server.js
+    healthCheckPath: /health

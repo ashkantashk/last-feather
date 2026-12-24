@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Last Feather</title>
+<meta name="claude:search" content="A card game for 2 to 8 players. You match cards by flock colour or number, blow Gusts and Storms at rivals, and call out when one card is left. Learn it in four hands-on lessons, then play solo against computer birds or Claude, pass one phone round, or open an online table with a four-letter code. Name your bird, and play one round, a set number of rounds, or up to a number of points. Cartoon birds sit on a wire in front of a big sun, and lose their feathers as their cards run out. A shedding game in the crazy eights and Mau-Mau family.">
+<meta name="theme-color" content="#8ad3d3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1642" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Last Feather">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-view="home">
+
+<div class="scene" aria-hidden="true">
+  <div class="sun" id="sun"></div>
+  <svg class="cloud a" viewBox="0 0 120 40"><path d="M14 34c-14 0-14-17 0-17 2-14 24-18 32-6 8-6 22-3 23 7 6-3 14 0 14 6 16-3 22 10 8 10Z"/></svg>
+  <svg class="cloud b" viewBox="0 0 120 40"><path d="M14 34c-14 0-14-17 0-17 2-14 24-18 32-6 8-6 22-3 23 7 6-3 14 0 14 6 16-3 22 10 8 10Z"/></svg>
+  <svg class="hills" id="hills" viewBox="0 0 400 130" preserveAspectRatio="none">
+    <path class="h1" d="M0 62C40 34 84 30 128 54s78 26 120-2 98-34 152 4v80H0Z"/>
+    <path class="h2" d="M0 92c52-34 104-20 150 0s92 14 138-8 84-16 112 2v50H0Z"/>
+  </svg>
+</div>
+<div id="sprite"></div>
+
+<div class="app">
+  <header class="bar">
+    <button id="back" class="round" aria-label="Leave"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div id="where"></div>
+    <claude-share id="cshare" hidden><button class="round" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/></svg></button></claude-share>
+    <button id="talk" class="round" aria-label="Say something" hidden><svg viewBox="0 0 24 24"><path d="M4 5h16v11h-9l-4 4v-4H4Z"/></svg></button>
+    <button id="sound" class="round" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10Z"/><path class="w" d="M16 9c1.500 2 1.500 4 0 6M18.500 6.500c3 3.500 3 7.500 0 11"/><path class="x" d="M17 10l4 4M21 10l-4 4"/></svg></button>
+    <button id="how" class="round" aria-label="How to play"><svg viewBox="0 0 24 24"><path d="M9 9.500a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 18v.2"/></svg></button>
+  </header>
+
+  <div id="wires"></div>
+
+  <main id="mid">
+    <h1 class="title">Last<br>Feather</h1>
+    <div class="piles">
+      <button id="nest" class="pile" aria-label="Draw a feather"></button>
+      <div class="pile"><div id="pile" class="pile"></div><p id="flock"></p></div>
+    </div>
+    <div id="champ"></div>
+  </main>
+
+  <div class="tray">
+    <svg class="edge" viewBox="0 0 400 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 24C60 4 130 0 200 10s140 14 200-4v26H0Z"/></svg>
+
+    <section id="home">
+      <button class="big" id="go-learn"><b>Learn to play</b><span>A hands-on demo in four short lessons</span></button>
+      <button class="big hot" id="go-solo"><b>Play solo</b><span>You against 1 to 7 computer birds</span></button>
+      <button class="big" id="go-online"><b>Play online</b><span>Friends join with a four-letter code</span></button>
+      <button class="big" id="go-nearby" hidden><b>Play nearby</b><span>Bluetooth, or the same Wi-Fi</span></button>
+      <button class="big" id="go-pass"><b>Pass the phone</b><span>2 to 8 people, one screen</span></button>
+      <button class="big slim" id="go-resume" hidden><b>Back to your last round</b></button>
+      <div class="who">
+        <button id="mybirdpick" aria-label="Choose your bird"></button>
+        <label for="name">Your bird&rsquo;s name<span class="name"><input id="name" maxlength="14" autocomplete="off" spellcheck="false" dir="auto" enterkeyhint="done" placeholder="Name your bird"><i><svg class="pen" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.500L16.500 4 20 7.500 8.500 19Z"/></svg></i></span></label>
+      </div>
+    </section>
+
+    <section id="learn" hidden></section>
+    <section id="online" hidden></section>
+    <section id="lobby" hidden></section>
+
+    <section id="play" hidden>
+      <div class="me">
+        <div id="mybird" role="button" tabindex="0" aria-label="Name your bird"></div>
+        <div class="said"><p id="msg" aria-live="polite"></p><div id="acts"></div></div>
+      </div>
+      <div id="hand"></div>
+    </section>
+
+    <section id="over" hidden></section>
+  </div>
+</div>
+
+<div id="note" role="status"></div>
+<dialog id="sheet"></dialog>
+
+<script src="js/env.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/bots.js"></script>
+<script src="js/table.js"></script>
+<script src="js/art.js"></script>
+<script src="js/qr.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/relay.js"></script>
+<script src="js/net.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

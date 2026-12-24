@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="back">#ff8455</color>
+  <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/start</item></style>
+  <color name="start">#2a1c45</color>
+</resources>
