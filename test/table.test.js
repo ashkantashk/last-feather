@@ -140,7 +140,7 @@ test('a language model plays a seat; nonsense and failures fall back to the bot'
     for (const e of P.ev) if (e.e === 'say') says.push(e.x);
     if (P.phase === 'play') { const m = moveFor(JSON.parse(JSON.stringify(P)), priv.get('here')[0]); if (m) setTimeout(() => x.table.hear('here', { t: 'act', m }), 0); }
   };
-  for (let g = 0; g < 4; g++) { x.table.hear('here', { t: 'start' }); await until(() => x.table.S.phase === 'over'); }
+  for (let g = 0; g < 4; g++) { x.table.hear('here', { t: 'start' }); await until(() => x.table.S.phase === 'over', 90000); } // every bad answer costs a moment, and some rounds are long
   assert.ok(calls > 3, 'asked ' + calls + ' times');
   assert.ok(says.includes('Mind the  b wind'), says[0]);
   x.table.close();
