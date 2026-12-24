@@ -256,7 +256,8 @@ dialog h2 { margin-bottom: 10px; }
 
 /* ---- wide or short windows ---- */
 @media (min-width: 620px) {
-  #home { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; } #home .big { margin: 0; } #home .big.hot, #home .who, #home .big.slim, #home .pair { grid-column: 1 / -1; }
+  #home { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; } #home .big { margin: 0; } #home .who, #home .big.slim { grid-column: 1 / -1; }
+  #home .pair { display: contents; } body:not(.learned) #home.five #go-learn, body.learned #home.five #go-solo { grid-column: 1 / -1; }
 }
 @media (max-height: 740px) { #home .big span { display: none; } #home .big { padding-block: 9px; } .title { font-size: min(17vw, 60px); } }
 @media (max-height: 620px) { .title { font-size: 40px; } body[data-view="home"] #mid { padding-bottom: 16px; } .big span { display: none; } .who button { width: 52px; height: 52px; } #mybird { width: 60px; } .me { min-height: 70px; } .cloud { display: none; } }
@@ -269,7 +270,7 @@ dialog h2 { margin-bottom: 10px; }
   body[data-view="lobby"] .tray, body[data-view="online"] .tray, body[data-view="learn"] .tray, body[data-view="over"] .tray { justify-content: flex-start; }
   .tray::before { left: 0; width: 100%; margin: 0; } .edge { display: none; }
   body[data-view="home"] #wires { display: none; }
-  #home { display: block; } #home .big { margin-bottom: 7px; padding-block: 7px; }
+  #home { display: block; } #home .big { margin-bottom: 7px; padding-block: 7px; } #home .pair { display: block; } #home .pair.two { display: grid; }
   #over .list { max-height: none; } .title { font-size: 58px; }
   .wire { padding-bottom: 22px; gap: 26px; } .tag { margin: 5px -12px 0; max-width: calc(100% + 24px); }
 }

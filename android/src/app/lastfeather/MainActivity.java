@@ -131,7 +131,7 @@ public final class MainActivity extends Activity implements Hub.Page, WebHost.Fi
     }
     /** How others can reach this phone. Said again only when it has changed. */
     private void tellUp() {
-        String ip = port > 0 ? WebHost.address() : null;
+        String ip = port > 0 ? WebHost.address(hotspot != null && hotspot.direct()) : null;
         String now = "{\"e\":\"up\",\"wifi\":" + Hub.quote(ip == null ? "" : "http://" + ip + ":" + port + "/") + ",\"name\":" + Hub.quote(bluetooth ? radio.name() : "")
             + ",\"ssid\":" + Hub.quote(wifiName) + ",\"pass\":" + Hub.quote(wifiPassword) + "}";
         if (now.equals(told)) return;
@@ -142,14 +142,14 @@ public final class MainActivity extends Activity implements Hub.Page, WebHost.Fi
     // ---- a Wi-Fi of this phone's own -------------------------------------
 
     private void makeWifi() {
-        if (Build.VERSION.SDK_INT < 26) { fail("This needs Android 8 or newer. Switch on the phone\u2019s hotspot in the settings instead."); return; }
         if (hotspot != null) return;
         sorry = "Android needs that permission before an app may make a Wi-Fi. The phone\u2019s own hotspot, in the settings, works as well.";
-        ask(Build.VERSION.SDK_INT >= 33 ? new String[] {"android.permission.NEARBY_WIFI_DEVICES"} : new String[] {"android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"}, new Runnable() {
+        ask(Build.VERSION.SDK_INT >= 33 ? new String[] {"android.permission.NEARBY_WIFI_DEVICES"}
+            : Build.VERSION.SDK_INT >= 26 ? new String[] {"android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"} : new String[0], new Runnable() {
             @Override public void run() {
                 if (hotspot != null) return;
-                hotspot = new Hotspot(MainActivity.this);
-                hotspot.open(MainActivity.this);
+                hotspot = new Hotspot(MainActivity.this, MainActivity.this);
+                hotspot.open();
             }
         });
     }

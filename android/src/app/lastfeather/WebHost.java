@@ -68,15 +68,16 @@ final class WebHost {
         if (server != null) try { server.close(); } catch (IOException e) { /* closed already */ }
     }
 
-    /** This device's address for others nearby: hotspot first, then Wi-Fi; never the mobile network. */
-    static String address() {
+    /** This device's address for others nearby: its own Wi-Fi first, then the one it is on; never the mobile network.
+     *  direct: whether that Wi-Fi is a Wi-Fi Direct group. */
+    static String address(boolean direct) {
         String best = null;
         int rank = 0;
         try {
             for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
                 if (!n.isUp() || n.isLoopback()) continue;
                 String name = n.getName();
-                int r = name.matches("(ap|swlan|softap|wlan[1-9]|wifi_br|br_).*") ? 5
+                int r = name.startsWith("p2p") ? (direct ? 6 : 0) : name.matches("(ap|swlan|softap|wlan[1-9]|wifi_br|br_).*") ? 5
                     : name.startsWith("wlan") ? 4 : name.startsWith("eth") || name.startsWith("en") ? 3
                     : name.startsWith("rndis") || name.startsWith("bt-pan") || name.startsWith("usb") ? 2 : 0;
                 if (r <= rank) continue;

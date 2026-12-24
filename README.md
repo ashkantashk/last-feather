@@ -29,11 +29,11 @@ An iPhone cannot install the Android app, and it cannot join over Bluetooth, bec
 
 ## On a plane, in flight mode
 
-**With one Android phone in the group.** This is the easy way, and the iPhones need nothing but their camera and Safari.
+**With one Android phone in the group.** This is the easy way, and the iPhones need nothing but their camera and Safari. Phones differ, so try it once at home in flight mode.
 
 1. Before the flight, install the app on the Android phone (see below).
 2. On board, everybody switches on flight mode and then switches Wi-Fi back on. Android phones that want to use Bluetooth switch that back on too.
-3. On the Android phone: **Play nearby**, **Open a table on this phone**, then **Make a Wi-Fi for the others**. It works from Android 8. Up to Android 12, Location has to be on, because Android asks for that; the app never reads it.
+3. On the Android phone: **Play nearby**, **Open a table on this phone**, then **Make a Wi-Fi for the others**. Up to Android 12, Android first asks for the location permission; the app never reads the location.
 4. The others point their camera at code 1 to join the Wi-Fi, then at code 2 to open the game. If a phone warns that this Wi-Fi has no internet, stay connected.
 5. Other Android phones with the app can join over Bluetooth instead.
 
@@ -87,7 +87,7 @@ Download [last-feather.apk](https://ashkantashk.github.io/last-feather/last-feat
 
 - One phone opens the table. Android asks to make it visible for five minutes.
 - Phones with the app choose **Look for a table over Bluetooth**.
-- Everyone else, iPhones included, joins on the same Wi-Fi by scanning the code. If there is no Wi-Fi, tap **Make a Wi-Fi for the others**: the phone makes one of its own, and the screen shows a second code for joining it.
+- Everyone else, iPhones included, joins on the same Wi-Fi by scanning the code. If there is no Wi-Fi, tap **Make a Wi-Fi for the others**: the phone makes one of its own, and the screen shows a second code for joining it. Android has two ways to do that, a hotspot for one app and Wi-Fi Direct. The app tries the first and falls back on the second, whose name starts with DIRECT; both look like an ordinary Wi-Fi to the others.
 
 `android/build.sh` builds the app from source with Ubuntu's own packages. It makes a signing key on first use; keep that key, because updates must be signed with the same one. The app offered here was signed with a different key, so uninstall it before you install one you built yourself.
 
