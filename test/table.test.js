@@ -243,4 +243,18 @@ test('a table saved by the first version still opens', () => {
   again.close();
 });
 
+test('every bird has a drawing and a name of its own', () => {
+  const T = require('../public/js/table.js'), root = { LFEngine: require('../public/js/engine.js') };
+  new Function('self', require('node:fs').readFileSync(require.resolve('../public/js/art.js'), 'utf8'))(root);
+  const names = root.LFArt.BIRDS;
+  assert.deepEqual([names.length, T.BOT_NAMES.length], [T.BIRDS, T.BIRDS]);
+  assert.deepEqual([new Set(names).size, new Set(T.BOT_NAMES).size], [T.BIRDS, T.BIRDS]);
+  for (const x of ['Phoenix', 'Eagle']) assert.ok(names.includes(x));
+  names.forEach((n, b) => { for (const k of [0, 1, 2, 7, 16, 30]) {
+    const svg = root.LFArt.bird(b, k);
+    assert.doesNotMatch(svg, /undefined|NaN|null/, n);
+    assert.equal((svg.match(/<g\b/g) || []).length, (svg.match(/<\/g>/g) || []).length, n + ': every group is closed');
+  } });
+});
+
 test('codes have no vowels and no look-alikes', () => { for (let i = 0; i < 500; i++) assert.match(newCode(), /^[BCDFGHJKLMNPQRSTVWXZ]{4}$/); });

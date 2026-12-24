@@ -2,7 +2,7 @@
 
 **Play it: <https://ashkantashk.github.io/last-feather/>**. It runs in the browser of an iPhone, an Android phone or a computer.
 
-![Three phones: naming your bird and choosing how long to play, a hand with two cards left, and the end of a match](art/screens.png)
+![Three phones: twenty birds to choose from, a +2 that can be answered with a +4, and the guide to points and penalties](art/screens.png)
 
 A card game for 2 to 8 players. Match by flock colour or number, blow Gusts and Storms at your rivals, and call "Last feather!" before someone catches you. It is an original game in the crazy eights family, with its own deck, characters and art. New to it? Choose **Learn to play** for a hands-on demo.
 
@@ -15,9 +15,33 @@ A card game for 2 to 8 players. Match by flock colour or number, blow Gusts and 
 | On the same Wi-Fi or hotspot, without internet | the page, **Play nearby** | the page, opened once before |
 | Over Bluetooth | the Android app | the Android app |
 
-**Your bird.** Tap the name with the pencil to rename it, on the start screen, at the table or in the middle of a round. Tap the bird to be another one.
+**Your bird.** Tap the name with the pencil to rename it, on the start screen, at the table or in the middle of a round. Tap the bird to be another one. There are twenty, among them a phoenix, an eagle, a peacock and a simurgh ([see them all](art/birds.png)).
 
-**How long you play.** Before the deal, choose **Play for**: one round, a number of rounds (most points wins, and a tie at the top is settled by one more round), or a number of points (first to reach it wins). Whoever goes out scores what the others still hold: numbers at face value, action cards 20, wild cards 50.
+**How long you play.** Before the deal, choose **Play for**: one round, a number of rounds (most points wins, and a tie at the top is settled by one more round), or a number of points (first to reach it wins).
+
+## Points and penalties
+
+The same guide is in the game, under **Learn to play** and behind the **?** button.
+
+| Card | Worth |
+|---|---|
+| Numbers, 0 to 9 | the number on the card |
+| Perch, Crosswind, Gust (+2), Magpie | 20 each |
+| Mixed flock, Storm (+4) | 50 each |
+
+Whoever goes out first scores all the cards that the others still hold. If Mette goes out while you hold a 7, a Gust and a Storm, she gets 7 + 20 + 50 = 77 points.
+
+**If you forget "Last feather!"** Say it before you play the card that leaves you one. If you forget, anyone can catch you until the next player has played or drawn, and you draw 2 cards. If you notice it first, tap **Last feather!** and you are safe. The computer birds watch you as well.
+
+| What else costs you cards | You draw |
+|---|---|
+| A Gust lands on you | 2, and you miss a turn |
+| A Storm lands on you | 4, and you miss a turn |
+| A stack of +2 and +4 lands on you | the sum, and you miss a turn |
+| Your Storm was a bluff, and it was doubted | 4 |
+| You doubted an honest Storm | 6, and you miss a turn |
+
+**Stacking.** A +2 goes on a +2, and a +4 goes on a +2 or on a +4. A +2 does not go on a +4. The numbers add up, so a +4 on a +2 makes 6, and the first player who adds nothing draws them all. A +4 used this way cannot be doubted. To play without stacking, switch it off under **House rules** before the deal.
 
 ## iPhone and iPad
 

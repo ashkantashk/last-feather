@@ -67,6 +67,45 @@ test('gust: two feathers and a lost turn; gusts add up when stacking', () => {
   assert.deepEqual([S.hands[1].length, S.turn], [5, 2], 'no stacking: it lands even though a gust is in hand');
 });
 
+test('stacking: +2 on +2, +4 on +2 and +4 on +4, but no +2 on +4, and the numbers add up', () => {
+  const g = (i) => id([F, K, C, R][i], 'gust'), st = (i) => id(ANY, 'storm', -1, i);
+  const low = { gust: g(0), storm: st(0) }, top = { gust: g(1), storm: st(1) }, worth = { gust: 2, storm: 4 };
+  for (const a of ['gust', 'storm']) for (const b of ['gust', 'storm']) {
+    const may = !(a === 'storm' && b === 'gust'), what = `+${worth[b]} on +${worth[a]}`;
+    // the one who is hit holds nothing but this answer, and a card of the flock in play as well: that does not matter here
+    const S = table([[low[a], 1, 2, 60], [top[b], id(F, 'num', 9), 40], [70, 71, 72]], id(F, 'num', 0), { rules: { doubt: false } });
+    assert.ok(E.act(S, 0, { a: 'play', c: low[a], f: F }).ok);
+    if (!may) { assert.deepEqual([S.turn, S.hands[1].length], [2, 7], what + ': no answer, so it lands at once'); continue; }
+    assert.deepEqual([S.phase, S.turn, S.hit.n], ['hit', 1, worth[a]], what);
+    const o = E.options(E.pub(S), 1, S.hands[1], -1);
+    assert.deepEqual([o.cards, o.draw, o.doubt], [[top[b]], true, false], what + ': offered, and nothing else is');
+    assert.equal(E.act(S, 1, { a: 'play', c: id(F, 'num', 9) }).ok, false, 'an ordinary card does not answer');
+    assert.ok(E.act(S, 1, { a: 'play', c: top[b], f: R }).ok, what);
+    assert.deepEqual([S.hands[2].length, S.turn, S.phase], [3 + worth[a] + worth[b], 0, 'play'], what + ': the third player draws the sum');
+  }
+  // three in a row, and a Storm that answers cannot be doubted
+  const S = table([[g(0), 1, 2], [g(1), 3, 4], [st(0), 5, 6], [st(1), 7, 8], [70]], id(F, 'num', 0));
+  E.act(S, 0, { a: 'play', c: g(0) }); E.act(S, 1, { a: 'play', c: g(1) }); E.act(S, 2, { a: 'play', c: st(0), f: K });
+  assert.deepEqual([S.phase, S.turn, S.hit.n], ['hit', 3, 8]);
+  assert.equal(E.options(E.pub(S), 3, S.hands[3], -1).doubt, false);
+  assert.equal(E.act(S, 3, { a: 'doubt' }).ok, false);
+  E.act(S, 3, { a: 'play', c: st(1), f: C });
+  assert.deepEqual([S.hands[4].length, S.turn], [13, 0], '2 + 2 + 4 + 4 = 12');
+});
+
+test('two cards left, hit by a +2, and a +4 in hand: the call is allowed, and true', () => {
+  const st = id(ANY, 'storm'), S = table([[id(F, 'gust'), 1, 2], [st, 40], [70, 71]], id(F, 'num', 0));
+  E.act(S, 0, { a: 'play', c: id(F, 'gust') });
+  assert.ok(E.options(E.pub(S), 1, S.hands[1], -1).call);
+  assert.ok(E.act(S, 1, { a: 'call' }).ok);
+  assert.equal(kinds(E.act(S, 1, { a: 'play', c: st, f: K })), 'play call draw');
+  assert.deepEqual([S.hands[1].length, S.hands[2].length, S.vuln], [1, 8, -1]);
+});
+
+test('what cards are worth: 0 to 9 as they are, actions 20, wild cards 50', () => {
+  for (const c of E.CARDS) assert.equal(c.p, c.k === 'num' ? c.n : c.f === ANY ? 50 : 20);
+});
+
 test('storm: a doubted bluff turns back, an honest one costs the doubter six', () => {
   const st = id(ANY, 'storm');
   let S = table([[st, id(F, 'num', 3), 60], [40, 41], [70, 71]], id(F, 'num', 0));
