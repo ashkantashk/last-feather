@@ -151,10 +151,54 @@ test('the winner scores what the others still hold, and a parting gust still lan
   assert.deepEqual(E.pub(S).hands.length, 3);
 });
 
+test('nobody can say "last feather" when it is not true', () => {
+  const m = id(F, 'magpie'), km = id(K, 'magpie');
+  const offered = (S, s = 0) => E.options(E.pub(S), s, S.hands[s], S.turn === s ? S.drawn : -1).call;
+  const refused = (S, why, s = 0) => { assert.equal(offered(S, s), false, why); const r = E.act(S, s, { a: 'call' }); assert.deepEqual([r.ok, r.ev.length, S.called[s]], [false, 0, false], why); };
+  const kfs = E.CARDS.filter((c) => c.f === K && c.k === 'num' && c.n > 0).map((c) => c.id);
+  // Flamingo 0 is on the pile; cards 1 and up are Flamingos too
+  refused(table([[1, 2, 3], [40], [70, 71]], id(F, 'num', 0)), 'three cards');
+  refused(table([[1, 2, 3, 4, 5, m], [40], [70, 71]], id(F, 'num', 0)), 'six cards, a Magpie among them');
+  refused(table([[km, kfs[0], kfs[1]], [40], [70, 71]], id(F, 'num', 0)), 'three cards and a Magpie that does not fit');
+  refused(table([[kfs[0], kfs[2]], [1], [70, 71]], id(F, 'num', 0)), 'two cards, but neither fits');
+  let S = table([[1, 2], [3, 4], [70, 71]], id(F, 'num', 0));
+  refused(S, 'two cards, but somebody else is on turn', 1);
+  S.phase = 'hit'; S.hit = { n: 2, k: 'gust', from: 2, ans: 0, ok: true };
+  refused(S, 'two cards, but a Gust has to be taken');
+
+  // the promise is heard only with the card that keeps it
+  S = table([[1, kfs[0]], [40], [70, 71]], id(F, 'num', 0));
+  assert.equal(offered(S), true);
+  let r = E.act(S, 0, { a: 'call' });
+  assert.deepEqual([r.ok, r.ev], [true, []], 'nothing is heard yet');
+  r = E.act(S, 0, { a: 'play', c: 1 });
+  assert.equal(kinds(r), 'play call');
+  assert.deepEqual([S.hands[0].length, S.vuln], [1, -1]);
+  // changed their mind and drew instead: nobody ever hears it, and it is not kept for later
+  S = table([[1, kfs[0]], [40], [70, 71]], id(F, 'num', 0));
+  E.act(S, 0, { a: 'call' });
+  r = E.act(S, 0, { a: 'draw' });
+  assert.ok(!r.ev.some((e) => e.e === 'call'));
+  assert.equal(S.called[0], false);
+  // three cards: a Magpie that fits takes two along, any other card does not
+  S = table([[m, 1, 2], [40], [70, 71]], id(F, 'num', 0));
+  assert.ok(E.act(S, 0, { a: 'call' }).ok);
+  r = E.act(S, 0, { a: 'play', c: 1 });
+  assert.deepEqual([kinds(r), S.hands[0].length, S.called[0], S.vuln], ['play', 2, false, -1], 'two are left, so nothing was said');
+  S = table([[m, 1, 2], [40], [70, 71]], id(F, 'num', 0));
+  assert.equal(kinds(E.act(S, 0, { a: 'play', c: m, to: 1, g: 1, call: true })), 'play gift call');
+  // somebody jumps in: the turn is gone, and so is the promise
+  S = table([[1, kfs[0]], [E.CARDS.find((c) => c.f === F && c.k === 'num' && c.n === 1 && c.id !== 1).id, 50, 51], [70, 71]], 1, { rules: { jump: true } });
+  S.hands[0] = [2, kfs[0]];
+  assert.ok(E.act(S, 0, { a: 'call' }).ok);
+  assert.ok(E.act(S, 1, { a: 'play', c: S.hands[1][0] }).ok);
+  assert.equal(S.called[0], false);
+});
+
 test('30,000 random rounds: no dead ends, no lost or doubled cards, options and rules agree', () => {
   const dice = { rng: 12345 };
   const rand = (n) => (E.rnd(dice) * n) | 0;
-  let longest = 0, moves = 0;
+  let longest = 0, moves = 0, calls = 0;
   for (let g = 0; g < 30000; g++) {
     const n = 2 + (g % 7);
     const S = E.create(n, { deal: 3 + rand(8), stack: !!rand(2), doubt: !!rand(2), magpie: !!rand(2), until: !!rand(2), jump: !!rand(2) }, g * 7919);
@@ -188,11 +232,13 @@ test('30,000 random rounds: no dead ends, no lost or doubled cards, options and 
         const T = E.clone(S);
         assert.equal(E.act(T, seat, { a: 'play', c, f: 0, to: (seat + 1) % n, g: hand.find((x) => x !== c) }).ok, false);
       }
+      if (g % 10 === 0 && !o.call) assert.equal(E.act(E.clone(S), seat, { a: 'call' }).ok, false, 'a call that is not offered is refused');
       if (!all.length) continue;
       // random, but someone who can play mostly does; otherwise hands only grow
       const res = E.act(S, seat, all[rand(10) ? rand(o.cards.length || all.length) : rand(all.length)]);
       assert.ok(res.ok, res.why);
       moves++;
+      for (const e of res.ev) if (e.e === 'call') { calls++; assert.equal(S.hands[e.s].length, 1, 'whoever says it holds one card'); }
       if (k % 7 === 0) {
         const cards = S.draw.concat(S.pile, ...S.hands);
         assert.equal(cards.length, deck);
@@ -202,7 +248,7 @@ test('30,000 random rounds: no dead ends, no lost or doubled cards, options and 
     longest = Math.max(longest, k);
     assert.ok(S.winner >= 0);
   }
-  console.log('   ', moves.toLocaleString('en'), 'moves checked; longest round', longest, 'steps');
+  console.log('   ', moves.toLocaleString('en'), 'moves checked,', calls.toLocaleString('en'), 'calls, all of them true; longest round', longest, 'steps');
 });
 
 test('a match runs on to the target score, and the deal passes round', () => {
