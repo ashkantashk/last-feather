@@ -170,14 +170,19 @@
       o.draw = true;
       o.doubt = canDoubt(V);
     }
-    o.call = !V.called[seat] && mayCall(V, seat, hand);
+    o.call = !V.called[seat] && mayCall(V, seat, hand, o.cards);
     return o;
   }
   const canDoubt = (V) => !!(V.hit && V.rules.doubt && V.hit.k === 'storm' && !V.hit.ans);
-  function mayCall(V, seat, hand) {
+  /** Would playing this card leave exactly one? A Magpie takes a second card along. */
+  const leavesOne = (hand, id) => hand.length === 2 || (hand.length === 3 && CARDS[id].k === 'magpie');
+  /**
+   * "Last feather!" has to be true. Either one card is left and the call was
+   * forgotten, or one of the cards that can be played right now leaves one.
+   */
+  function mayCall(V, seat, hand, cards) {
     if (hand.length === 1) return V.vuln === seat;
-    if (V.turn !== seat) return false;
-    return hand.length === 2 || (hand.length === 3 && hand.some((id) => CARDS[id].k === 'magpie'));
+    return cards.some((id) => leavesOne(hand, id));
   }
 
   // ---- moving feathers -------------------------------------------------
@@ -259,7 +264,9 @@
    *        {a:'draw'}  draw, or take what is blowing at you
    *        {a:'keep'}  keep the feather you just drew
    *        {a:'doubt'} doubt a Storm
-   *        {a:'call'}  "Last feather!"
+   *        {a:'call'}  "Last feather!" With one card left it is heard at once. Before
+   *                    that it is a promise: it is heard with the card that leaves one,
+   *                    and forgotten if no such card is played.
    *        {a:'catch', who}
    */
   function act(S, seat, m) {
@@ -269,9 +276,10 @@
 
     if (m.a === 'call') {
       if (S.called[seat]) return no('Already called.');
-      if (!mayCall(S, seat, hand)) return no('Too early to call.');
+      if (!options(pub(S), seat, hand, S.turn === seat ? S.drawn : -1).call) return no('That is not your last feather.');
       S.called[seat] = true;
-      if (S.vuln === seat) S.vuln = -1;
+      if (hand.length > 1) return { ok: true, ev: [] };
+      S.vuln = -1;
       return { ok: true, ev: [{ e: 'call', s: seat }] };
     }
     if (m.a === 'catch') {
@@ -359,7 +367,10 @@
     }
 
     settle(S, seat);
-    if (jump) { S.turn = seat; }
+    if (jump) { // the turn is taken away, and with it a promise that was not kept yet
+      if (S.hands[S.turn].length !== 1) S.called[S.turn] = false;
+      S.turn = seat;
+    }
     const ok = !hand.some((id) => id !== m.c && CARDS[id].f === S.flock);
     hand.splice(i, 1);
     S.pile.push(m.c);
@@ -373,7 +384,7 @@
       grew(S, m.to);
       ev.push({ e: 'gift', s: seat, to: m.to, c: m.g });
     }
-    if (m.call && hand.length === 1 && !S.called[seat]) {
+    if (hand.length === 1 && (m.call || S.called[seat])) {
       S.called[seat] = true;
       ev.push({ e: 'call', s: seat });
     }
@@ -447,6 +458,6 @@
 
   return {
     FLOCKS, ANY, CARDS, RULES, NAMES, cleanRules, create, deal, act, options, fits, answers, twin, wild,
-    canDoubt, mayCall, pub, clone, cardName, byHand, rnd, shuffle,
+    canDoubt, pub, clone, cardName, byHand, rnd, shuffle,
   };
 });

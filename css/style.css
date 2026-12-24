@@ -188,7 +188,7 @@ details summary { display: flex; align-items: center; justify-content: space-bet
 #msg .mark { display: inline-block; vertical-align: -.2em; margin-right: 3px; }
 #acts { display: flex; flex-wrap: wrap; gap: 7px; } #acts:empty { display: none; }
 #acts .btn { min-height: 44px; padding: 6px 16px; }
-#acts .call { background: #ffd04a; color: #33200a; animation: beat .8s ease-in-out infinite; }
+#acts .call, .lastone .call { background: #ffd04a; color: #33200a; animation: beat .8s ease-in-out infinite; } .lastone { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; font-weight: 700; } .lastone .call { flex: none; } .lastone .call[aria-pressed="true"] { animation: none; box-shadow: 0 0 0 4px #fffaf2; }
 @keyframes beat { 50% { transform: scale(1.05); } }
 #hand { position: relative; margin-top: 8px; transition: height .2s; }
 .hc { position: absolute; left: 0; top: 0; width: var(--w); transition: transform .24s cubic-bezier(.3, .8, .4, 1); border-radius: 11.5% / 7.8%; }

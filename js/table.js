@@ -374,7 +374,7 @@
           const a = B.readMove(reply, list);
           if (!a) return fall();
           x.plan = a.plan;
-          if (a.say) this.change([{ e: 'say', s, x: a.say }]);
+          if (a.say && !/\blast\b.*\b(feather|card)/i.test(a.say)) this.change([{ e: 'say', s, x: a.say }]); // the call itself is made by the rules, never by chatter
           if (live() && !this.move(s, a.m).ok) fall();
         }, (err) => {
           if (this.asking !== job) return;

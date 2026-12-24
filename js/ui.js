@@ -629,7 +629,9 @@
     const mineNow = V.turn === cur && cur >= 0, name = (s) => (s === cur ? 'you' : p.seats[s].n);
     const list = [];
     if (o.catch >= 0) list.push(['catch' + o.catch, 'Catch ' + name(o.catch) + '!', 'call', () => act({ a: 'catch', who: o.catch })]);
-    if (o.call) list.push(['call', 'Last feather!', 'call', () => act({ a: 'call' })]);
+    const left = my.hand.length;
+    // with three cards only a Magpie can leave one, so its own window asks (pickGift)
+    if (o.call && left < 3) list.push(['call', 'Last feather!', 'call', () => { if (left > 1) S.say(); act({ a: 'call' }); }]);
     if (mineNow && V.phase === 'hit') {
       list.push(['take', 'Take ' + V.hit.n, 'hot', () => act({ a: 'draw' })]);
       if (o.doubt) list.push(['doubt', 'Doubt it', '', () => act({ a: 'doubt' })]);
@@ -652,10 +654,10 @@
     $('nest').classList.toggle('go', mineNow && V.phase === 'play' && !o.cards.length);
     const top = E.CARDS[V.top], out = [];
     const x = p.seats[V.turn];
-    const left = my.hand.length;
     if (veil) out.push('Pass the phone to ' + x.n);
     else if (o.call && left === 1) out.push('You forgot to call! Tap Last feather! before someone catches you');
-    else if (o.call && V.phase === 'play' && o.cards.length) out.push(left === 2 ? 'Two cards left. Tap Last feather! before you play' : 'A Magpie would leave you one card. Tap Last feather! first');
+    else if (o.call && left === 2 && V.phase === 'play') out.push('Two cards left. Tap Last feather! before you play');
+    else if (mineNow && left === 2 && V.called[cur] && o.cards.length) out.push('Ready. Play a card, and everyone hears you call');
     else if (mineNow) {
       if (V.phase === 'hit') out.push(V.hit.k === 'storm' ? `A Storm from ${name(V.hit.from)}: ${V.hit.n} feathers` : `A Gust: ${V.hit.n} feathers blow at you`);
       else if (V.phase === 'drawn') out.push('It fits. Play it, or keep it?');
@@ -831,15 +833,17 @@
     }))], { kind: 'pick' });
   }
   function pickGift(id, hand) {
-    let g = -1, to = -1;
+    let g = -1, to = -1, call = false;
     const others = P.seats.map((x, s) => ({ x, s })).filter(({ s }) => s !== cur && s < P.g.n);
     if (others.length === 1) to = others[0].s;
     return ask((done) => {
-      const give = h('button', { className: 'btn hot wide', disabled: true, style: 'margin-top:14px', click: () => done({ to, g }) }, 'Give it away');
+      const give = h('button', { className: 'btn hot wide', disabled: true, style: 'margin-top:14px', click: () => done({ to, g, call }) }, 'Give it away');
       const check = () => { give.disabled = g < 0 || to < 0; if (g >= 0 && to >= 0) give.textContent = 'Give it to ' + P.seats[to].n; };
       const press = (x) => { for (const y of x.parentNode.children) y.setAttribute('aria-pressed', String(y === x)); check(); };
+      const last = hand.length !== 3 ? null : h('div', { className: 'lastone' }, h('p', null, 'This leaves you one card.'), // so the call belongs here
+        h('button', { className: 'btn call last', 'aria-pressed': 'false', click: (e) => { call = true; e.currentTarget.setAttribute('aria-pressed', 'true'); S.say(); } }, 'Last feather!'));
       return [h('h2', null, 'Slip a feather away'), h('div', { className: 'few' }, hand.filter((x) => x !== id).sort(E.byHand).map((x) => h('button', { html: A.card(x), 'aria-pressed': 'false', 'aria-label': E.cardName(x), click: (e) => { g = x; press(e.currentTarget); } }))),
-        others.length > 1 ? [h('h3', null, 'To whom?'), h('div', { className: 'takers' }, others.map(({ x, s }) => h('button', { 'aria-pressed': 'false', click: (e) => { to = s; press(e.currentTarget); } }, h('span', { html: A.bird(x.b, P.g.counts[s]) }), h('span', null, x.n))))] : null, give].flat();
+        others.length > 1 ? [h('h3', null, 'To whom?'), h('div', { className: 'takers' }, others.map(({ x, s }) => h('button', { 'aria-pressed': 'false', click: (e) => { to = s; press(e.currentTarget); } }, h('span', { html: A.bird(x.b, P.g.counts[s]) }), h('span', null, x.n))))] : null, last, give].flat();
     }, { kind: 'pick' });
   }
 
@@ -1149,7 +1153,8 @@
       line(f(4, 'mixed'), 'Mixed flock', 'Fits on anything. You choose the flock.'),
       line(f(4, 'storm'), 'Storm', 'Fits on anything. You choose the flock and the next player draws 4. If they doubt you and you held the old flock, you draw 4 instead. If you did not, they draw 6.'),
       h('h3', null, 'Last feather!'),
-      h('p', null, 'With two cards in your hand and your turn to play, a yellow button appears: Last feather! Tap it, then play. If you forget, anyone can catch you until the next player moves, and you draw 2. You can still tap it late, as long as nobody has caught you.'),
+      h('p', null, 'When you hold two cards and one of them fits, a yellow button appears: Last feather! Tap it, then play, and everyone hears you. A Magpie can take you from three cards to one; then the button is in its window.'),
+      h('p', { style: 'margin-top:8px' }, 'The game only lets you call when it is true. If you forget, anyone can catch you until the next player moves, and you draw 2. You can still tap it late, as long as nobody has caught you.'),
       h('h3', null, 'Points'),
       h('p', null, 'Whoever goes out scores what the others still hold: numbers at face value, action cards 20, wild cards 50.'),
       h('p', { style: 'margin-top:8px' }, 'Before you deal, choose Play for: one round, a number of rounds (most points wins), or a number of points (first to reach it wins).'),
