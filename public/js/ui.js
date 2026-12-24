@@ -452,13 +452,14 @@
   // ---- the lobby -------------------------------------------------------
 
   const inviteLink = () => {
+    if (way === 'nearby') return link && link.info && link.info.wifi ? link.info.wifi + '#' + P.code : ''; // this phone's own address
     if (ENV.page) return ENV.page + '#' + P.code;
     if (relay && site) return location.origin + location.pathname + '#' + P.code;
     if (ENV.urls && ENV.urls.length) {
       const here = location.origin; // a laptop at localhost must hand out its address on the network
       return (/^https?:\/\/(localhost|127\.|\[::1)/.test(here) ? ENV.urls[0] : here) + '/#' + P.code;
     }
-    return link && link.info && link.info.wifi ? link.info.wifi + '#' + P.code : '';
+    return '';
   };
 
   let lobbyLater = false, lobbyKey = '';
