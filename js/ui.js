@@ -553,7 +553,7 @@
           : url ? game('') : h('p', { className: 'small', style: 'margin-top:12px' }, 'One moment, the code is on its way.')]
         : url ? game('On the same Wi-Fi, point a camera here') : h('p', null, 'This phone is not on a Wi-Fi.'),
       can && !info.ssid ? [h('button', { className: 'btn wide' + (url ? '' : ' hot'), style: 'margin-top:10px', click: () => { S.wake(); tab = 1; note('Making a Wi-Fi', true); window.LFNative.wifi(); } }, 'Make a Wi-Fi for the others'),
-        h('p', { className: 'small', style: 'margin-top:6px' }, 'For a plane, a train, or anywhere without Wi-Fi. It works in flight mode, and iPhones can join.')] : null,
+        h('p', { className: 'small', style: 'margin-top:6px' }, 'For a plane, a train, or anywhere without Wi-Fi. It needs no mobile network, and iPhones can join it too.')] : null,
       info.name ? h('p', { className: 'small', style: 'margin-top:10px' }, 'Android phones with this app can use Bluetooth instead. This phone is called ', h('b', null, info.name), '.') : null];
   }
 
@@ -1210,7 +1210,7 @@
           'Everybody joins that Wi-Fi. If a phone warns that there is no internet, stay connected.',
           'With the app, its screen shows two codes for the others to scan. Without it, choose Play nearby here: one opens a table, the others scan in.']).map((x) => h('li', null, x))),
       h('p', { className: 'small' }, 'No Wi-Fi at all? Pass the phone needs no connection. Bluetooth only works between Android phones with the app, because an iPhone\u2019s browser cannot use it.'),
-      h('p', { className: 'small', style: 'margin-top:8px' }, 'The airline decides what phones may do on board. If in doubt, ask the crew.'),
+      h('p', { className: 'small', style: 'margin-top:8px' }, 'Phones differ, so try it once at home in flight mode. On board the airline decides what phones may do; if in doubt, ask the crew.'),
       !app && ENV.apk ? h('p', { className: 'small', style: 'margin-top:8px' }, h('a', { href: ENV.apk, download: '' }, 'Download the Android app')) : null,
       h('button', { className: 'btn hot wide', style: 'margin-top:14px', click: () => done(1) }, 'Got it')]);
   }
@@ -1254,9 +1254,9 @@
       h('h2', null, 'Ways to play'),
       part('Solo', 'You against 1 to 7 computer birds: easy, normal or hard.' + (sampler ? ' Claude can take a seat too.' : '')),
       part('Pass the phone', '2 to 8 people share one screen. Between turns it hides the cards and says who is next.'),
-      N.nearby.here ? part('Nearby', 'One phone opens a table. Others join over Bluetooth with this app, or in a browser on the same Wi-Fi.')
-        : part('Online', 'Everyone on their own phone, anywhere. One person opens a table, the others type its four-letter code.'),
-      site && N.near.here ? part('Nearby', 'Everyone on their own phone, on the same Wi-Fi or hotspot. No internet needed.') : null,
+      $('go-online').hidden ? null : part('Online', 'Everyone on their own phone, anywhere. One person opens a table, the others type its four-letter code.'),
+      N.nearby.here ? part('Nearby', 'One phone opens a table. Others join over Bluetooth with this app, or in a browser on the same Wi-Fi. This phone can make that Wi-Fi itself.')
+        : site && N.near.here ? part('Nearby', 'Everyone on their own phone, on the same Wi-Fi or hotspot. No internet needed.') : null,
       N.nearby.here || (site && N.near.here) ? h('button', { className: 'btn', style: 'margin-top:12px', click: () => { done(1); plane(); } }, 'How to play on a plane') : null,
       web ? [h('h3', null, 'Inviting friends to play online'),
         h('p', { className: 'small', style: 'margin-bottom:6px' }, 'Each friend is invited to this page once. After that, a code is enough.'),
@@ -1268,8 +1268,8 @@
         h('p', { className: 'small' }, 'A public link lets people practise and play solo, but not join your table.'),
         h('claude-share', { hidden: true }, h('button', { className: 'btn wide', style: 'margin-top:10px' }, 'Share this page'))]
         : (server || relay) && !ENV.single ? [h('h3', null, 'Inviting friends'), steps(['Choose Play online, then Open a table.', 'Send your friends the link, or let them point their camera at the code on your screen.', 'They type a name and they are in. Nobody needs an account.'].concat(relay ? 'The table lives on your phone, so keep this page open while you play.' : []))] : null,
-      site ? [h('h3', null, 'Keeping it on your phone'), h('p', { className: 'small' }, 'On an iPhone or iPad, open this page in Safari, tap Share, then Add to Home Screen. On Android, open the menu in Chrome and choose Add to Home screen. It then opens like an app' + (window.isSecureContext ? ', and playing solo needs no connection.' : '.')),
-        ENV.apk ? [h('h3', null, 'Without any internet'), h('p', { className: 'small' }, 'The Android app also plays over Bluetooth, and iPhones can join its table over Wi-Fi or its hotspot. ', h('a', { href: ENV.apk, download: '' }, 'Download the Android app'), '.')] : null] : null,
+      site ? [h('h3', null, 'Keeping it on your phone'), h('p', { className: 'small' }, 'On an iPhone or iPad, open this page in Safari, tap Share, then Add to Home Screen. On Android, open the menu in Chrome and choose Add to Home screen. It then opens like an app' + (window.isSecureContext ? '. Open it from there once while there is internet, and later it also works without.' : '.')),
+        ENV.apk ? [h('h3', null, 'Without any internet'), h('p', { className: 'small' }, 'The Android app can make a Wi-Fi of its own, which iPhones join in flight mode too. With other Android phones it also plays over Bluetooth. ', h('a', { href: ENV.apk, download: '' }, 'Download the Android app'), '.')] : null] : null,
       h('button', { className: 'btn hot wide', style: 'margin-top:14px', click: () => done(1) }, 'Got it')]);
   }
 
@@ -1342,7 +1342,7 @@
   else if (relay && site && N.near.here) { $('go-nearby').hidden = false; $('go-nearby').querySelector('span').textContent = 'Same Wi-Fi, no internet needed'; }
   if (server) $('go-online').querySelector('span').textContent = ENV.single ? 'Join the table on this phone' : 'Same Wi-Fi or anywhere, with a four-letter code';
   if (relay) $('go-online').querySelector('span').textContent = 'Anywhere, over the internet';
-  $('go-online').parentNode.classList.toggle('two', !$('go-online').hidden && !$('go-nearby').hidden);
+  for (const [el, c] of [[$('go-online').parentNode, 'two'], [$('home'), 'five']]) el.classList.toggle(c, !$('go-online').hidden && !$('go-nearby').hidden);
   if (window.claude && window.claude.use) {
     window.claude.use('sample').then((fn) => { if (fn) { sampler = { fn, ok: false }; if (P && P.phase === 'lobby') renderLobby(); } }, () => {});
     N.rooms.open();
