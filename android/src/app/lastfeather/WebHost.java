@@ -76,7 +76,7 @@ final class WebHost {
             for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
                 if (!n.isUp() || n.isLoopback()) continue;
                 String name = n.getName();
-                int r = name.startsWith("ap") || name.startsWith("swlan") || name.startsWith("softap") || name.startsWith("wlan1") ? 5
+                int r = name.matches("(ap|swlan|softap|wlan[1-9]|wifi_br|br_).*") ? 5
                     : name.startsWith("wlan") ? 4 : name.startsWith("eth") || name.startsWith("en") ? 3
                     : name.startsWith("rndis") || name.startsWith("bt-pan") || name.startsWith("usb") ? 2 : 0;
                 if (r <= rank) continue;

@@ -5,7 +5,7 @@
  * never decides what is legal; it asks the engine, and the table checks again.
  */
 {
-  const E = LFEngine, T = LFTable, A = LFArt, N = LFNet, S = LFSound, Q = LFQR, D = LFDemo, ENV = window.LF_ENV || {};
+  const E = LFEngine, T = LFTable, A = LFArt, N = LFNet, S = LFSound, Q = LFQR, D = LFDemo, Near = window.LFNear, ENV = window.LF_ENV || {};
   const $ = (id) => document.getElementById(id);
   const store = N.store;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -63,7 +63,7 @@
     if (!text) { x.classList.remove('on'); return; }
     x.textContent = text;
     x.classList.add('on');
-    if (!stay) noteT = setTimeout(() => x.classList.remove('on'), 2200);
+    if (!stay) noteT = setTimeout(() => x.classList.remove('on'), Math.max(2200, text.length * 62)); // time to read it
   }
   const sheet = $('sheet');
   let answer = null;
@@ -133,6 +133,8 @@
     document.documentElement.style.setProperty('--say', Math.max(17, Math.min(48, W * 0.09, (mid.width - 26) / (words * 0.56))).toFixed(1) + 'px');
     document.documentElement.style.setProperty('--champ', Math.max(90, Math.min(W * 0.5, (mid.height - 74) / 1.06, 240)) + 'px');
     document.documentElement.style.setProperty('--pw', Math.max(50, Math.min(W * 0.28, (mid.height - 58) / 1.48, 132)) + 'px');
+    const list = document.querySelector('#lobby .scroll'); // a code to scan has to be on the screen as a whole
+    if (list && list.clientHeight) document.documentElement.style.setProperty('--room', list.clientHeight + 'px');
   }
   function sunIn(f) { // the sun wears the flock in play
     const c = A.FLOCK[f];
@@ -346,9 +348,9 @@
   const length = (r) => (r.target ? r.target + ' points' : r.rounds > 1 ? r.rounds + ' rounds' : 'One round');
   const roundLine = () => 'Round ' + P.g.round + (P.rules.rounds < 2 ? ', first to ' + P.rules.target : P.g.round > P.rules.rounds ? ', the decider' : ' of ' + P.rules.rounds);
   function header() {
-    const box = $('where'), play = way !== 'demo' && P.phase !== 'lobby' && long();
+    const box = $('where'), play = way !== 'demo' && P.phase !== 'lobby' && (long() || canLetIn());
     const text = way === 'demo' ? 'Lesson ' + (link.lesson + 1) + ' of ' + D.LESSONS.length + ': ' + D.LESSONS[link.lesson].title
-      : play ? roundLine() : way === 'online' || way === 'nearby' ? 'Table ' + (P.code || '') : '';
+      : play && long() ? roundLine() : way === 'nearby' ? 'Nearby table' : way === 'online' ? 'Table ' + (P.code || '') : '';
     if (box.textContent === text && !!box.firstElementChild === play) return;
     if (play) box.replaceChildren(h('button', { className: 'score', 'aria-haspopup': 'dialog', click: scores }, h('span', null, text), h('i', { html: DOWN })));
     else box.textContent = text;
@@ -417,12 +419,14 @@
         h('div', null, h('b', null, x.n), extra(x, s), long() ? h('i', { className: 'meter', style: `--p:${Math.min(1, g.scores[s] / full).toFixed(3)}` }) : null),
         long() || s === g.winner ? h('div', { className: 'pts' }, String(g.scores[s]), long() ? null : h('small', null, 'points')) : null));
   }
+  const canLetIn = () => !!link && link.kind === 'near' && amHost();
   function scores() {
-    const r = P.rules, url = inviteLink(), online = way === 'online' || way === 'nearby';
-    ask((done) => [h('h2', null, roundLine()),
-      h('div', { className: 'list' }, standing((x) => h('small', null, x.w ? some(x.w, 'round') + ' won' : 'No round won yet'))),
-      h('p', { className: 'small', style: 'margin:12px 0' }, r.rounds > 1 ? 'Most points after ' + r.rounds + ' rounds wins.' : 'First to reach ' + r.target + ' points or more wins.', online ? [' Table code: ', h('b', null, P.code), '.'] : null),
-      h('div', { className: 'btns' }, h('button', { className: 'btn hot', click: () => done(1) }, 'Back to the game'), online && url ? h('button', { className: 'btn', click: () => send(url) }, canSend ? 'Send link' : 'Copy link') : null)]);
+    const r = P.rules, online = way === 'online', url = online && inviteLink();
+    ask((done) => [h('h2', null, long() ? roundLine() : 'Around the table'),
+      h('div', { className: 'list' }, standing((x) => h('small', null, x.off ? 'Away' : !long() ? 'Here' : x.w ? some(x.w, 'round') + ' won' : 'No round won yet'))),
+      h('p', { className: 'small', style: 'margin:12px 0' }, !long() ? 'If a phone lost the connection, let it in again. It keeps its seat and its cards.' : r.rounds > 1 ? 'Most points after ' + r.rounds + ' rounds wins.' : 'First to reach ' + r.target + ' points or more wins.', online ? [' Table code: ', h('b', null, P.code), '.'] : null),
+      h('div', { className: 'btns' }, h('button', { className: 'btn hot', click: () => done(1) }, 'Back to the game'), url ? h('button', { className: 'btn', click: () => send(url) }, canSend ? 'Send link' : 'Copy link') : null,
+        canLetIn() ? h('button', { className: 'btn', click: () => { done(1); letIn(); } }, 'Let a phone in') : null)]);
   }
 
   // ---- names and birds -------------------------------------------------
@@ -469,7 +473,7 @@
     const seats = P.seats, host = amHost();
     drawWires(seats.map((x, s) => ({ s, n: x.n, b: x.b, count: 7, badge: '', off: x.off })).slice(0, 8), { dir: 1, blow: false });
     // my own names are already in their fields; do not rebuild for those
-    const key = JSON.stringify([seats.map((x, s) => (mine.some((m) => m.s === s) ? [x.b, x.h] : x)), P.rules, P.timer, P.code, !!sampler, mine.map((m) => m.s), way, link && link.info, lobbyLater]);
+    const key = JSON.stringify([seats.map((x, s) => (mine.some((m) => m.s === s) ? [x.b, x.h] : x)), P.rules, P.timer, P.code, !!sampler, mine.map((m) => m.s), way, link && link.info, tab, lobbyLater]);
     const field = document.activeElement;
     if (key === lobbyKey && viewNow() === 'lobby') {
       seats.forEach((x, s) => { const f = $('seat' + s); if (f && f !== field) f.value = plain(x.n) ? '' : x.n; });
@@ -524,6 +528,9 @@
   $('lobby').addEventListener('focusout', () => setTimeout(() => { if (lobbyLater && P && P.phase === 'lobby') renderLobby(); }, 60));
 
   function invite() {
+    if (link.kind === 'near') return !amHost() ? null : [h('button', { className: 'btn wide' + (P.seats.length < 2 ? ' hot' : ''), click: letIn }, 'Let a phone in'),
+      h('p', { className: 'small', style: 'margin-top:8px' }, 'First everybody joins the same Wi-Fi or hotspot. It needs no internet. Then they open Last Feather and choose Play nearby.')];
+    if (way === 'nearby') return amHost() ? inviteFromApp() : null;
     const url = inviteLink();
     const parts = [h('div', { className: 'code' }, h('div', null, h('span', null, 'Table code'), h('strong', null, P.code)),
       url ? h('button', { className: 'btn', click: () => send(url) }, canSend ? 'Send link' : 'Copy link') : h('button', { className: 'btn', click: () => copy(P.code, 'Code copied') }, 'Copy code'))];
@@ -531,12 +538,23 @@
       parts.push(h('p', { className: 'small', style: 'margin-top:10px' }, amHost()
         ? 'Friends need an invitation to this page first, once. Then send them the link or the code.' : 'More people can join with this code.'));
       if (amHost()) parts.push(h('div', { className: 'btns', style: 'margin-top:8px' }, h('claude-share', { hidden: true }, h('button', { className: 'btn' }, 'Share this page')), h('button', { className: 'btn', click: modes }, 'How to invite')));
-    } else if (url && amHost()) {
-      const info = (link && link.info) || {};
-      parts.push(h('div', { className: 'qr', html: Q.svg(url) }), h('p', { className: 'small', style: 'text-align:center' }, 'Point a phone camera at it, or open ', h('span', { className: 'addr' }, url)));
-      if (way === 'nearby' && info.name) parts.push(h('p', { className: 'small', style: 'margin-top:8px;text-align:center' }, 'Over Bluetooth, this phone shows up as ', h('b', null, info.name), '.'));
-    }
+    } else if (url && amHost()) parts.push(h('div', { className: 'qr', html: Q.svg(url) }), h('p', { className: 'small', style: 'text-align:center' }, 'Point a phone camera at it, or open ', h('span', { className: 'addr' }, url)));
     return parts;
+  }
+  let tab = 1; // of the two codes, the one on show: a camera should not see both
+  /** The Android app: a Wi-Fi of its own if need be, and the page for everybody who joins it. */
+  function inviteFromApp() {
+    const info = link.info || {}, url = inviteLink(), can = !!(window.LFNative && window.LFNative.wifi), esc = (x) => x.replace(/([\\;,:"])/g, '\\$1');
+    const code = (title, qr, ...text) => [title ? h('h3', { style: 'margin-top:4px' }, title) : null, h('div', { className: 'qr', html: Q.svg(qr) }), h('p', { className: 'small', style: 'text-align:center' }, ...text)];
+    const game = (title) => code(title, url, 'Or open ', h('span', { className: 'addr' }, url));
+    return [
+      info.ssid ? [h('div', { className: 'pickone two' }, [[1, '1. Join the Wi-Fi'], [2, '2. Open the game']].map(([k, t]) => h('button', { 'aria-pressed': String(k === tab), click: () => { tab = k; renderLobby(); } }, t))),
+        tab === 1 ? code('', `WIFI:T:WPA;S:${esc(info.ssid)};P:${esc(info.pass || '')};;`, 'First everybody points their camera here. Name ', h('b', null, info.ssid), ', password ', h('span', { className: 'addr' }, info.pass), '. If a phone warns that there is no internet, stay connected.')
+          : url ? game('') : h('p', { className: 'small', style: 'margin-top:12px' }, 'One moment, the code is on its way.')]
+        : url ? game('On the same Wi-Fi, point a camera here') : h('p', null, 'This phone is not on a Wi-Fi.'),
+      can && !info.ssid ? [h('button', { className: 'btn wide' + (url ? '' : ' hot'), style: 'margin-top:10px', click: () => { S.wake(); tab = 1; note('Making a Wi-Fi', true); window.LFNative.wifi(); } }, 'Make a Wi-Fi for the others'),
+        h('p', { className: 'small', style: 'margin-top:6px' }, 'For a plane, a train, or anywhere without Wi-Fi. It works in flight mode, and iPhones can join.')] : null,
+      info.name ? h('p', { className: 'small', style: 'margin-top:10px' }, 'Android phones with this app can use Bluetooth instead. This phone is called ', h('b', null, info.name), '.') : null];
   }
 
   const lastLevel = () => { const b = P.seats.filter((x) => x.k === 'b'); return b.length ? b[b.length - 1].l : 'normal'; };
@@ -917,7 +935,7 @@
       if (m.out && link === l) { link = null; P = null; store.set('back', null); home(); }
     };
     l.on.status = (s) => { if (link === l) note(s === 'on' ? '' : l.host ? 'No connection. The others are waiting for you' : s === 'wait' ? 'Waiting for the table to come back' : 'The table is out of reach', s !== 'on'); };
-    l.on.info = () => { if (link === l && P && P.phase === 'lobby') renderLobby(); };
+    l.on.info = (i) => { if (link === l && i.ssid) note(''); if (link === l && P && P.phase === 'lobby') renderLobby(); };
     if (w !== 'solo') awake();
   }
   const saver = (w) => (t) => { // a match between two rounds is worth coming back to as well
@@ -958,6 +976,9 @@
         if (!(await N.rooms.open())) throw 0;
         sit(await N.rooms.host({ agent, pace: ENV.pace, saved: b.json, save: saver('online') }), 'online');
         link.seat({}); // the seat that was mine
+      } else if (b.way === 'nearby') {
+        sit((N.nearby.here ? N.nearby : N.near).host({ agent, pace: ENV.pace, saved: b.json, save: saver('nearby') }), 'nearby');
+        link.seat({});
       } else {
         sit(N.local({ agent, pace: ENV.pace, saved: b.json, save: saver(b.way) }), b.way);
         for (const x of link.table.seats) if (x.kind === 'human') { x.peer = 'here'; x.on = true; }
@@ -994,7 +1015,7 @@
     const b = store.get('back');
     const fresh = b && Date.now() - b.t < 6 * 3600e3;
     $('go-resume').hidden = !fresh;
-    if (fresh) $('go-resume').firstChild.textContent = b.way === 'online' || b.way === 'nearby' ? 'Back to table ' + b.code : b.match ? 'Back to your match' : 'Back to your last round';
+    if (fresh) $('go-resume').firstChild.textContent = b.way === 'nearby' ? 'Back to your nearby table' : b.way === 'online' ? 'Back to table ' + b.code : b.match ? 'Back to your match' : 'Back to your last round';
     drawWires([[3, 6], [0, 4], [6, 1], [9, 7]].map(([bird, k], i) => ({ s: i, n: '', b: bird, count: k, badge: '' })), { dir: 1, blow: true });
     $('mybirdpick').innerHTML = A.bird(me.bird, 7);
     go('home');
@@ -1014,9 +1035,12 @@
       return [h('h2', null, 'What should the others call you?'), f, h('button', { className: 'btn hot wide', style: 'margin-top:12px', click: ok }, 'Continue')];
     });
   }
+  /** Without internet there is no point in waiting for it. */
+  const NOWEB = N.near.here ? 'No internet. Play nearby works without it' : 'No connection. Check the internet, then try again.';
+  const offline = () => { if (relay && navigator.onLine === false) { note(NOWEB); return true; } return false; };
   async function open() {
     S.wake();
-    if (!(await needName())) return;
+    if (offline() || !(await needName())) return;
     if (server) { sit(N.socket(wsUrl(), Object.assign({ t: 'host' }, whoami())), 'online'); keepCode(); asBefore(); return; }
     note('Opening a table', true);
     try {
@@ -1024,13 +1048,13 @@
       link.seat(whoami());
       asBefore();
       note('');
-    } catch (e) { note(relay ? 'No connection. Check the internet, then try again.' : 'Could not open a table. Try again in a moment.'); }
+    } catch (e) { note(relay ? NOWEB : 'Could not open a table. Try again in a moment.'); }
   }
   async function join(code, how) {
     S.wake();
     code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
     if (!ENV.single && code.length !== 4) return note('A table code has four letters');
-    if (!(await needName())) return;
+    if (offline() || !(await needName())) return;
     note('Joining', true);
     try {
       if (server) sit(N.socket(wsUrl(), Object.assign({ t: 'join', code }, whoami())), 'online');
@@ -1039,7 +1063,7 @@
         sit(await N.rooms.join(code, whoami()), 'online');
       }
       store.set('back', { way: 'online', code, t: Date.now() });
-    } catch (e) { note(relay ? 'No connection. Check the internet, then try again.' : 'Could not reach that table'); }
+    } catch (e) { note(relay ? NOWEB : 'Could not reach that table'); }
   }
   function keepCode() { // a table on a server outlives this page: remember where it was
     const l = link;
@@ -1081,9 +1105,120 @@
     if (ok && !unwatch) unwatch = N.rooms.watch((list) => { const same = JSON.stringify(list) === JSON.stringify(tables); tables = list; if (!same && viewNow() === 'online' && document.activeElement !== $('code')) paint('ready'); });
   }
 
+  // ---- the web version: phones on one Wi-Fi, without internet ----------
+
+  const pageUrl = () => location.origin + location.pathname;
+  const noCamera = () => ask((done) => [h('h2', null, 'The camera is needed'), h('p', null, 'The phones find each other by reading a code from the other screen. Allow the camera for this page, then try again.'), h('button', { className: 'btn hot wide', style: 'margin-top:14px', click: () => done(1) }, 'Got it')]);
+  const eyes = async () => { S.wake(); note('Opening the camera', true); try { return await Near.camera(); } catch (e) { noCamera(); return null; } finally { note(''); } };
+  const rest = (stream) => stream.getTracks().forEach((t) => t.stop());
+
+  /** The camera in a sheet. take(text) returns something as soon as it is the right code. */
+  function scanSheet(title, text, stream, take, other) {
+    let stop = () => {};
+    return ask((done) => {
+      const v = h('video', { className: 'finder', muted: true, autoplay: true, playsInline: true, playsinline: '' });
+      v.srcObject = stream;
+      const p = v.play(); if (p) p.catch(() => {});
+      stop = Near.look(v, (t) => { const x = take(t); if (x) { S.play(); done(x); } return !!x; });
+      return [h('h2', null, title), h('p', { className: 'small', style: 'margin-bottom:10px' }, text), h('div', { className: 'finderbox' }, v),
+        h('button', { className: 'btn line wide', style: 'margin-top:12px', click: () => done(other ? 'back' : null) }, other || 'Cancel')];
+    }).then((x) => { stop(); return x; });
+  }
+
+  /** The host lets one phone in: it reads my code, then I read its code. */
+  async function letIn() {
+    const l = link, stream = await eyes();
+    if (!stream) return;
+    let code = null;
+    try {
+      while (link === l) {
+        if (!code) try { code = await l.air.offer(); } catch (e) { note('This phone is not on a Wi-Fi. Join one or a hotspot first'); return; }
+        const next = await ask((done) => [h('h2', null, 'Let a phone in'), h('p', { className: 'small' }, 'On the other phone: Play nearby, then Scan the host\u2019s code.'),
+          h('div', { className: 'qr', html: Q.svg(pageUrl() + '#' + code) }), h('button', { className: 'btn hot wide', click: () => done(1) }, 'Next: read their code')]);
+        if (!next) return;
+        const got = await scanSheet('Now read theirs', 'Point this phone at the code on the other phone.', stream, (t) => {
+          if (l.air.fits(t)) return t;
+          if (Near.unpack(t)) note('That code is from an earlier try. Show my code again');
+          return null;
+        }, 'Show my code again');
+        if (got === 'back') continue;
+        if (!got) return;
+        code = null;
+        note('Connecting', true);
+        try { await l.air.accept(got); note('Connected'); S.call(); return; } catch (e) {
+          note('');
+          if (!(await ask((done) => [h('h2', null, 'The phones cannot reach each other'), h('p', null, 'Both have to be on the same Wi-Fi or hotspot. Some public Wi-Fi keeps phones apart; a hotspot does not.'), h('button', { className: 'btn hot wide', style: 'margin-top:14px', click: () => done(1) }, 'Try again')]))) return;
+        }
+      }
+    } finally { rest(stream); if (link === l) l.air.cancel(); }
+  }
+
+  async function scanHost() {
+    const stream = await eyes();
+    if (!stream) return;
+    const got = await scanSheet('Scan the host\u2019s code', 'It is on the host\u2019s screen, after Let a phone in.', stream, (t) => {
+      const d = Near.unpack(t);
+      if (d && d.kind === Near.OFFER) return t;
+      if (/^http:\/\/(192\.168|10|172)\.[\d.]+:\d+\/?(#\w*)?$/.test(t)) { location.href = t; return t; } // the Android app is the host: its page has the table
+      if (/^WIFI:/.test(t)) note('That code is for the Wi-Fi. Read it with the Camera app');
+      return null;
+    });
+    if (got && Near.unpack(got)) await comeIn(got);
+    rest(stream);
+  }
+  /** I have read the host's code. Show mine, and wait until the host has read it. */
+  async function comeIn(text) {
+    if (!(await needName())) return;
+    let line;
+    note('One moment', true);
+    try { line = await Near.join(text); note(''); } catch (e) { note(e.code === 'no-network' ? 'This phone is not on a Wi-Fi yet' : 'That is not the code of a table'); return; }
+    line.ready.then(() => close(1), () => {});
+    const ok = await ask((done) => [h('h2', null, 'Show this to the host'), h('p', { className: 'small' }, 'The host taps Next and points their camera at it. Keep it in view until the table appears.'),
+      h('div', { className: 'qr', html: Q.svg(pageUrl() + '#' + line.answer) }), h('button', { className: 'btn line wide', click: () => done(null) }, 'Cancel')], { firm: true });
+    if (!ok) return line.close();
+    S.call();
+    sit(N.near.join(line, whoami()), 'nearby');
+  }
+
+  function nearMenu() {
+    go('online');
+    $('where').textContent = 'Play nearby';
+    drawWires([[5, 5], [2, 7], [8, 4]].map(([b, k], i) => ({ s: i, n: '', b, count: k, badge: '' })), { dir: 1, blow: true });
+    $('online').replaceChildren(h('div', { className: 'scroll' },
+      h('button', { className: 'btn hot wide', click: async () => { S.wake(); if (!(await needName())) return; sit(N.near.host({ agent, pace: ENV.pace, save: saver('nearby') }), 'nearby'); link.seat(whoami()); asBefore(); } }, 'Open a table'),
+      h('h3', null, 'Or join one'), h('button', { className: 'btn wide', click: () => { S.wake(); scanHost(); } }, 'Scan the host\u2019s code'),
+      h('p', { className: 'small', style: 'margin-top:16px' }, 'For phones on the same Wi-Fi or hotspot. It needs no internet: the cards go straight from phone to phone.'),
+      h('button', { className: 'btn', style: 'margin-top:10px', click: plane }, 'How to play on a plane')));
+    layout();
+  }
+
+  /** Is the whole game on this phone (sw.js), so that it opens without internet? */
+  const kept = async () => { try { return !!(navigator.serviceWorker && navigator.serviceWorker.controller && await caches.match('js/jsqr.js')); } catch (e) { return false; } };
+  /** Flight mode, step by step. */
+  async function plane() {
+    const app = N.nearby.here, ready = app || await kept();
+    return ask((done) => [h('h2', null, 'On a plane'),
+      app ? null : h('p', { className: 'state' + (ready ? ' good' : '') }, ready ? 'Saved on this phone: it opens without internet.' : 'Not saved on this phone yet. Stay online for a moment, then open this page again.'),
+      h('ol', { className: 'steps' }, (app ? ['Switch on flight mode, then switch Wi-Fi and Bluetooth back on.',
+        'Choose Play nearby, then Open a table on this phone.',
+        'Tap Make a Wi-Fi for the others. You get two codes, one for the Wi-Fi and one for the game.',
+        'iPhones, and phones without this app: flight mode on, Wi-Fi on. Point the camera at code 1 to join the Wi-Fi, then at code 2 to open the game. There is nothing to install.',
+        'Android phones with this app can use Bluetooth instead.']
+        : ['Before you fly, open this page once on every phone while there is internet. On an iPhone, add it to the Home Screen and open it from there once.',
+          'On board, switch on flight mode, then switch Wi-Fi back on.',
+          'One Android phone makes the Wi-Fi: best with the Last Feather app, or else with its own hotspot. An iPhone cannot do that in flight mode.',
+          'Everybody joins that Wi-Fi. If a phone warns that there is no internet, stay connected.',
+          'With the app, its screen shows two codes for the others to scan. Without it, choose Play nearby here: one opens a table, the others scan in.']).map((x) => h('li', null, x))),
+      h('p', { className: 'small' }, 'No Wi-Fi at all? Pass the phone needs no connection. Bluetooth only works between Android phones with the app, because an iPhone\u2019s browser cannot use it.'),
+      h('p', { className: 'small', style: 'margin-top:8px' }, 'The airline decides what phones may do on board. If in doubt, ask the crew.'),
+      !app && ENV.apk ? h('p', { className: 'small', style: 'margin-top:8px' }, h('a', { href: ENV.apk, download: '' }, 'Download the Android app')) : null,
+      h('button', { className: 'btn hot wide', style: 'margin-top:14px', click: () => done(1) }, 'Got it')]);
+  }
+
   // ---- the Android app: people in the same room ------------------------
 
   function nearbyMenu() {
+    if (!N.nearby.here) return nearMenu();
     go('online');
     $('where').textContent = 'Play nearby';
     drawWires([[5, 5], [2, 7]].map(([b, k], i) => ({ s: i, n: '', b, count: k, badge: '' })), { dir: 1, blow: true });
@@ -1104,7 +1239,8 @@
       h('button', { className: 'btn hot wide', click: async () => { S.wake(); if (!(await needName())) return; sit(N.nearby.host({ save: saver('nearby') }), 'nearby'); link.seat(whoami()); asBefore(); } }, 'Open a table on this phone'),
       h('p', { className: 'small', style: 'margin-top:8px' }, 'Phones with this app join over Bluetooth. Any phone or computer on the same Wi-Fi, or on this phone\u2019s hotspot, joins in its browser.'),
       h('h3', null, 'Or join one'), h('button', { className: 'btn', click: search }, 'Look for a table over Bluetooth'), found,
-      h('p', { className: 'small', style: 'margin-top:14px' }, 'On Wi-Fi, point your camera at the code on the host\u2019s screen.')));
+      h('p', { className: 'small', style: 'margin-top:14px' }, 'On Wi-Fi, point your camera at the code on the host\u2019s screen.'),
+      h('button', { className: 'btn', style: 'margin-top:10px', click: plane }, 'How to play on a plane')));
     layout();
   }
 
@@ -1120,6 +1256,8 @@
       part('Pass the phone', '2 to 8 people share one screen. Between turns it hides the cards and says who is next.'),
       N.nearby.here ? part('Nearby', 'One phone opens a table. Others join over Bluetooth with this app, or in a browser on the same Wi-Fi.')
         : part('Online', 'Everyone on their own phone, anywhere. One person opens a table, the others type its four-letter code.'),
+      site && N.near.here ? part('Nearby', 'Everyone on their own phone, on the same Wi-Fi or hotspot. No internet needed.') : null,
+      N.nearby.here || (site && N.near.here) ? h('button', { className: 'btn', style: 'margin-top:12px', click: () => { done(1); plane(); } }, 'How to play on a plane') : null,
       web ? [h('h3', null, 'Inviting friends to play online'),
         h('p', { className: 'small', style: 'margin-bottom:6px' }, 'Each friend is invited to this page once. After that, a code is enough.'),
         steps(['Open this page on claude.ai in a browser, or in the desktop app. The phone app cannot send invitations.',
@@ -1201,8 +1339,10 @@
     if (window.isSecureContext && navigator.serviceWorker) navigator.serviceWorker.register('sw.js').catch(() => {});
   }
   if (N.nearby.here) { $('go-nearby').hidden = false; $('go-online').hidden = !ENV.ws && !relay; }
+  else if (relay && site && N.near.here) { $('go-nearby').hidden = false; $('go-nearby').querySelector('span').textContent = 'Same Wi-Fi, no internet needed'; }
   if (server) $('go-online').querySelector('span').textContent = ENV.single ? 'Join the table on this phone' : 'Same Wi-Fi or anywhere, with a four-letter code';
-  if (relay) $('go-online').querySelector('span').textContent = 'Anyone, anywhere, with a four-letter code';
+  if (relay) $('go-online').querySelector('span').textContent = 'Anywhere, over the internet';
+  $('go-online').parentNode.classList.toggle('two', !$('go-online').hidden && !$('go-nearby').hidden);
   if (window.claude && window.claude.use) {
     window.claude.use('sample').then((fn) => { if (fn) { sampler = { fn, ok: false }; if (P && P.phase === 'lobby') renderLobby(); } }, () => {});
     N.rooms.open();
@@ -1213,4 +1353,10 @@
   const code = /^#([A-Za-z]{4})$/.exec(location.hash);
   if (ENV.single) join(''); // this address has one table, on somebody's phone
   else if (code) online(code[1].toUpperCase());
+  else if (N.near.here && Near.unpack(location.hash)) { // the Camera app read a host's code
+    const text = location.hash;
+    history.replaceState(null, '', pageUrl());
+    nearMenu();
+    ask((done) => [h('h2', null, 'Join this table?'), h('p', { className: 'small' }, 'Stay on the same Wi-Fi or hotspot as the host.'), h('button', { className: 'btn hot wide', style: 'margin-top:14px', click: () => done(1) }, 'Join')]).then((x) => { if (x) { S.wake(); comeIn(text); } });
+  }
 }

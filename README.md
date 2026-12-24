@@ -11,8 +11,9 @@ A card game for 2 to 8 players. Match by flock colour or number, blow Gusts and 
 | Alone against computer birds | the page | nothing |
 | 2 to 8 people on one phone | the page, **Pass the phone** | nothing |
 | With people anywhere | the page, **Play online** | the link |
-| On the same Wi-Fi without internet | the server on any computer, or the Android app | a browser |
-| Over Bluetooth, with no network at all | the Android app | the Android app |
+| In flight mode, on a plane | one Android phone with the app, which makes a Wi-Fi of its own | a browser, on iPhones too |
+| On the same Wi-Fi or hotspot, without internet | the page, **Play nearby** | the page, opened once before |
+| Over Bluetooth | the Android app | the Android app |
 
 **Your bird.** Tap the name with the pencil to rename it, on the start screen, at the table or in the middle of a round. Tap the bird to be another one.
 
@@ -22,9 +23,35 @@ A card game for 2 to 8 players. Match by flock colour or number, blow Gusts and 
 
 There is nothing to install, and no Mac is needed. Open the page in Safari, or point the camera at the code on a friend's screen.
 
-To keep the game on the Home Screen, open it in Safari, tap **Share**, then **Add to Home Screen**. Leave **Open as Web App** on and tap **Add**. It opens full screen with its own icon, and the lessons, solo play and passing the phone then work without a connection.
+To keep the game on the Home Screen, open it in Safari, tap **Share**, then **Add to Home Screen**. Leave **Open as Web App** on and tap **Add**. It opens full screen with its own icon. Open it from there once while there is internet: the icon keeps its own copy of the game, and lessons, solo play, passing the phone and nearby tables then work without a connection.
 
-An iPhone cannot install the Android app, and it cannot join over Bluetooth. It can join a table on an Android phone over Wi-Fi or that phone's hotspot.
+An iPhone cannot install the Android app, and it cannot join over Bluetooth, because no iPhone browser lets a page use Bluetooth. It joins over Wi-Fi instead.
+
+## On a plane, in flight mode
+
+**With one Android phone in the group.** This is the easy way, and the iPhones need nothing but their camera and Safari.
+
+1. Before the flight, install the app on the Android phone (see below).
+2. On board, everybody switches on flight mode and then switches Wi-Fi back on. Android phones that want to use Bluetooth switch that back on too.
+3. On the Android phone: **Play nearby**, **Open a table on this phone**, then **Make a Wi-Fi for the others**. It works from Android 8. Up to Android 12, Location has to be on, because Android asks for that; the app never reads it.
+4. The others point their camera at code 1 to join the Wi-Fi, then at code 2 to open the game. If a phone warns that this Wi-Fi has no internet, stay connected.
+5. Other Android phones with the app can join over Bluetooth instead.
+
+**With the page only.** Open the page once on every phone before the flight. On board you need one Wi-Fi for all: an Android phone's hotspot, if it stays on in flight mode (that differs from phone to phone), or a small travel router. Then use **Play nearby** in the page, as described next.
+
+**Only iPhones, and no other Wi-Fi.** An iPhone's hotspot does not work in flight mode, so there is nothing to connect the phones. **Pass the phone** still works.
+
+A phone whose screen went dark comes back to the table by itself when it is woken. The airline decides what phones may do on board; if in doubt, ask the crew.
+
+## Nearby tables from the page
+
+For phones and computers on one Wi-Fi or hotspot. It needs no internet, no server and no app.
+
+1. One person chooses **Play nearby**, then **Open a table**, then **Let a phone in**. A code appears.
+2. On the other phone: **Play nearby**, then **Scan the host's code**. Now that phone shows a code.
+3. The host taps **Next** and points the camera at it. The phones connect, and the next one can be let in.
+
+Two codes are needed because the phones have nobody between them to pass the answer back. The cards then travel straight from phone to phone, encrypted. The table lives on the host's phone, so keep that page open. Some public Wi-Fi keeps phones apart; a hotspot does not.
 
 ## Playing online from the page
 
@@ -60,7 +87,7 @@ Download [last-feather.apk](https://ashkantashk.github.io/last-feather/last-feat
 
 - One phone opens the table. Android asks to make it visible for five minutes.
 - Phones with the app choose **Look for a table over Bluetooth**.
-- Everyone else, iPhones included, joins on the same Wi-Fi, or on the host phone's hotspot, by scanning the code.
+- Everyone else, iPhones included, joins on the same Wi-Fi by scanning the code. If there is no Wi-Fi, tap **Make a Wi-Fi for the others**: the phone makes one of its own, and the screen shows a second code for joining it.
 
 `android/build.sh` builds the app from source with Ubuntu's own packages. It makes a signing key on first use; keep that key, because updates must be signed with the same one. The app offered here was signed with a different key, so uninstall it before you install one you built yourself.
 
@@ -89,13 +116,16 @@ To try your own policy, change `choose()` in `agents/agent.py`. It receives the 
 | `public/js/table.js` | one table: seats, turns, clocks, bots, people who drop out |
 | `public/js/net.js` | the ways to reach a table |
 | `public/js/relay.js` | online tables without a server: encrypted messages over MQTT relays |
+| `public/js/near.js` | nearby tables without internet: two pages connect over WebRTC, introduced by codes |
+| `public/js/jsqr.js` | reads those codes; loaded only when the camera opens |
+| `public/sw.js` | keeps the game on the device, for when there is no internet |
 | `public/js/demo.js` | the four lessons behind "Learn to play" |
 | `public/js/art.js`, `ui.js`, `sound.js`, `qr.js` | what you see and hear |
 | `server/server.js` | the page and the tables, over HTTP and WebSocket |
-| `android/` | the app: Bluetooth, and hosting for nearby browsers |
+| `android/` | the app: Bluetooth, hosting for nearby browsers, and a Wi-Fi of its own |
 
 `npm test` runs the tests (Node.js 22), and `npm run arena` lets the bots play each other. There is no build step: edit a file in `public/` and reload.
 
 `./pages.sh` puts what is in `public/` on the web page. GitHub serves the page from the `gh-pages` branch.
 
-The code is under the MIT License. The fonts, Shrikhand and Figtree, are under the SIL Open Font License; see `public/fonts/OFL.txt`.
+The code is under the MIT License. The fonts, Shrikhand and Figtree, are under the SIL Open Font License; see `public/fonts/OFL.txt`. The code reader is [jsQR](https://github.com/cozmo/jsQR), under the Apache License 2.0; see `public/js/jsqr.LICENSE.txt`.

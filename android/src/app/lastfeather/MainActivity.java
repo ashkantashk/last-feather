@@ -8,6 +8,7 @@ import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -30,7 +31,7 @@ import java.util.List;
  * page cannot do by itself: Bluetooth, and hosting a table for nearby browsers.
  * The page calls LFNative; answers come back through LFNativeEvent.
  */
-public final class MainActivity extends Activity implements Hub.Page, WebHost.Files {
+public final class MainActivity extends Activity implements Hub.Page, WebHost.Files, Hotspot.Told {
     private static final String HOME = "https://appassets.androidplatform.net/";
     private static final int ASK = 1, VISIBLE = 2, TURN_ON = 3;
 
@@ -39,7 +40,15 @@ public final class MainActivity extends Activity implements Hub.Page, WebHost.Fi
     private WebHost host;
     private Radio radio;
     private Runnable then;    // what to do once the person has answered
+    private String sorry;     // what to say if the answer is no
     private int port;
+    private Hotspot hotspot;  // the Wi-Fi this phone makes for the others, while there is one
+    private String wifiName = "", wifiPassword = "", told = "";
+    private boolean bluetooth;
+    private final Handler clock = new Handler();
+    private final Runnable look = new Runnable() { // a hotspot switched on later changes the address
+        @Override public void run() { tellUp(); clock.postDelayed(this, 2000); }
+    };
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -86,6 +95,7 @@ public final class MainActivity extends Activity implements Hub.Page, WebHost.Fi
         @JavascriptInterface public void scan() { runOnUiThread(new Runnable() { @Override public void run() { look(); } }); }
         @JavascriptInterface public void connect(final String addr) { runOnUiThread(new Runnable() { @Override public void run() { awake(true); radio.connect(addr); } }); }
         @JavascriptInterface public void send(String peer, String text) { hub.send(peer, text); }
+        @JavascriptInterface public void wifi() { runOnUiThread(new Runnable() { @Override public void run() { makeWifi(); } }); }
         @JavascriptInterface public void share(final String text) { runOnUiThread(new Runnable() { @Override public void run() { handOut(text); } }); }
         @JavascriptInterface public void stop() { runOnUiThread(new Runnable() { @Override public void run() { closeTable(); } }); }
     }
@@ -101,8 +111,12 @@ public final class MainActivity extends Activity implements Hub.Page, WebHost.Fi
     private void openTable() {
         awake(true);
         try { port = host.start(8787); } catch (IOException e) { port = 0; }
-        tellUp(false);
+        bluetooth = false;
+        told = "";
+        clock.removeCallbacks(look);
+        look.run();
         if (radio.radio == null) return;
+        sorry = "Without that permission, Bluetooth stays off. Wi-Fi still works.";
         ask(Build.VERSION.SDK_INT >= 31 ? new String[] {"android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_ADVERTISE"} : new String[0], new Runnable() {
             @Override public void run() { // being visible for five minutes also switches Bluetooth on
                 Intent i = new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300);
@@ -112,17 +126,44 @@ public final class MainActivity extends Activity implements Hub.Page, WebHost.Fi
         });
     }
     private void listen() {
-        boolean ok = false;
-        try { if (radio.isOn()) { radio.open(); ok = true; } } catch (IOException e) { /* Wi-Fi still works */ } catch (SecurityException e) { /* same */ }
-        tellUp(ok);
+        try { if (radio.isOn()) { radio.open(); bluetooth = true; } } catch (IOException e) { /* Wi-Fi still works */ } catch (SecurityException e) { /* same */ }
+        tellUp();
     }
-    private void tellUp(boolean bluetooth) {
+    /** How others can reach this phone. Said again only when it has changed. */
+    private void tellUp() {
         String ip = port > 0 ? WebHost.address() : null;
-        event("{\"e\":\"up\",\"wifi\":" + (ip == null ? "\"\"" : Hub.quote("http://" + ip + ":" + port + "/")) + ",\"name\":" + (bluetooth ? Hub.quote(radio.name()) : "\"\"") + "}");
+        String now = "{\"e\":\"up\",\"wifi\":" + Hub.quote(ip == null ? "" : "http://" + ip + ":" + port + "/") + ",\"name\":" + Hub.quote(bluetooth ? radio.name() : "")
+            + ",\"ssid\":" + Hub.quote(wifiName) + ",\"pass\":" + Hub.quote(wifiPassword) + "}";
+        if (now.equals(told)) return;
+        told = now;
+        event(now);
+    }
+
+    // ---- a Wi-Fi of this phone's own -------------------------------------
+
+    private void makeWifi() {
+        if (Build.VERSION.SDK_INT < 26) { fail("This needs Android 8 or newer. Switch on the phone\u2019s hotspot in the settings instead."); return; }
+        if (hotspot != null) return;
+        sorry = "Android needs that permission before an app may make a Wi-Fi. The phone\u2019s own hotspot, in the settings, works as well.";
+        ask(Build.VERSION.SDK_INT >= 33 ? new String[] {"android.permission.NEARBY_WIFI_DEVICES"} : new String[] {"android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"}, new Runnable() {
+            @Override public void run() {
+                if (hotspot != null) return;
+                hotspot = new Hotspot(MainActivity.this);
+                hotspot.open(MainActivity.this);
+            }
+        });
+    }
+    @Override public void wifi(String name, String password) { wifiName = name; wifiPassword = password; tellUp(); }
+    @Override public void noWifi(String why) {
+        hotspot = null;
+        wifiName = wifiPassword = "";
+        tellUp();
+        fail(why == null ? "The Wi-Fi of this phone has ended." : why);
     }
 
     private void look() {
         if (radio.radio == null) { fail("This phone has no Bluetooth."); return; }
+        sorry = "Without that permission, Bluetooth stays off. Wi-Fi still works.";
         ask(Build.VERSION.SDK_INT >= 31 ? new String[] {"android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT"} : new String[] {"android.permission.ACCESS_FINE_LOCATION"}, new Runnable() {
             @Override public void run() {
                 then = new Runnable() {
@@ -138,6 +179,10 @@ public final class MainActivity extends Activity implements Hub.Page, WebHost.Fi
 
     private void closeTable() {
         awake(false);
+        clock.removeCallbacks(look);
+        if (hotspot != null) hotspot.close();
+        hotspot = null;
+        wifiName = wifiPassword = "";
         radio.stop();
         host.stop();
         host = new WebHost(hub, this);
@@ -163,7 +208,7 @@ public final class MainActivity extends Activity implements Hub.Page, WebHost.Fi
         boolean ok = results.length > 0;
         for (int r : results) ok &= r == PackageManager.PERMISSION_GRANTED;
         if (ok) go();
-        else { then = null; fail("Without that permission, Bluetooth stays off. Wi-Fi still works."); }
+        else { then = null; fail(sorry); }
     }
     @Override protected void onActivityResult(int code, int result, Intent data) { if (code == VISIBLE || code == TURN_ON) go(); }
     private void go() { Runnable r = then; then = null; if (r != null) r.run(); }

@@ -13,7 +13,9 @@ cp -r ../public $OUT/assets/public
 
 aapt package -f -m -J $OUT/gen -M AndroidManifest.xml -S res -A $OUT/assets -I "$JAR" -F $OUT/app.apk
 python3 patch_manifest.py $OUT/app.apk
-javac -nowarn -Xlint:-options -encoding UTF-8 -source 8 -target 8 -bootclasspath "$JAR" -d $OUT/classes $(find src $OUT/gen -name '*.java')
+mkdir -p $OUT/newer
+javac -nowarn -Xlint:-options -encoding UTF-8 -source 8 -target 8 -bootclasspath "$JAR" -d $OUT/newer $(find newer -name '*.java') # for the compiler only, see there
+javac -nowarn -Xlint:-options -encoding UTF-8 -source 8 -target 8 -bootclasspath "$OUT/newer:$JAR" -d $OUT/classes $(find src $OUT/gen -name '*.java')
 dalvik-exchange --dex --min-sdk-version=23 --output=$OUT/classes.dex $OUT/classes
 (cd $OUT && zip -q -X app.apk classes.dex)
 zipalign -f 4 $OUT/app.apk $OUT/aligned.apk

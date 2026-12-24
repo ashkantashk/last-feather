@@ -1,5 +1,5 @@
-"""Android 12 wants BLUETOOTH_SCAN to carry usesPermissionFlags="neverForLocation";
-otherwise it also asks for the phone's location. The platform package in Ubuntu
+"""Android 12 wants BLUETOOTH_SCAN, and Android 13 NEARBY_WIFI_DEVICES, to carry
+usesPermissionFlags="neverForLocation"; otherwise they also ask for the phone's location. The platform package in Ubuntu
 is older than that attribute, so aapt cannot write it. The manifest uses
 android:priority="65536" in its place, and this renames the attribute in the
 finished binary: Android reads attributes by number, not by name."""
