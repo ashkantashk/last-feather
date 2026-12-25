@@ -7,7 +7,7 @@
  * Every sentence goes through _(), which puts it in the language of the page (lang.js).
  */
 {
-  const E = LFEngine, T = LFTable, A = LFArt, N = LFNet, S = LFSound, Q = LFQR, D = LFDemo, Near = window.LFNear, F = window.LFFace, Lang = window.LFLang, ENV = window.LF_ENV || {};
+  const E = LFEngine, T = LFTable, A = LFArt, N = LFNet, S = LFSound, M = LFMusic, Q = LFQR, D = LFDemo, Near = window.LFNear, F = window.LFFace, Lang = window.LFLang, ENV = window.LF_ENV || {};
   const { t: _, n: many, num, plus, parts, heard } = Lang;
   const $ = (id) => document.getElementById(id);
   const store = N.store;
@@ -27,6 +27,8 @@
     for (const c of kids.flat(9)) if (c !== null && c !== undefined && c !== false && c !== '') x.append(c);
     return x;
   }
+
+  const slid = (x) => { x.style.setProperty('--p', x.value / 100); return x; }; // colour a slider as far as it is pushed
 
   /** Our own words in the page: said again when the language changes. */
   const say = (x, key) => { x.dataset.t = key; x.textContent = _(key); };
@@ -60,6 +62,34 @@
   let last = 0;             // the last event shown
   let queue = [], busy = false;
   let sampler = null;       // Claude, where the page may ask it
+
+  // ---- how I like to play ----------------------------------------------
+
+  const PACE = { calm: 1.7, normal: 1, quick: 0.5 };
+  const KINDS = ['num', 'perch', 'cross', 'gust', 'magpie', 'mixed', 'storm'];
+  const ORDER = {
+    flock: E.byHand,
+    number: (a, b) => { const x = E.CARDS[a], y = E.CARDS[b]; return KINDS.indexOf(x.k) - KINDS.indexOf(y.k) || x.n - y.n || x.f - y.f || a - b; },
+    dealt: () => 0,
+  };
+  const hushed = !!store.get('quiet'); // the button there was before this window
+  const prefs = { music: !hushed, tune: '', loud: 60, sounds: !hushed, high: 60, buzz: true, twice: false, hints: true, auto: false, order: 'flock', pace: 'normal' };
+  for (const [k, v] of Object.entries(store.get('prefs') || {})) if (typeof v === typeof prefs[k] && !(k === 'order' && !ORDER[v]) && !(k === 'pace' && !PACE[v])) prefs[k] = v;
+  const prefer = (k, v) => { prefs[k] = v; store.set('prefs', prefs); obey(); };
+  let here = false; // music on this phone too, at a table where somebody else's phone plays it
+  const lan = server && /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
+  /** Everybody in one room, and I am not the host: then the host's phone has the music, or everybody would hear it several times at once. */
+  const roomful = () => !!ENV.single || (!!link && !link.host && (way === 'nearby' || (lan && way === 'online')) && !amHost());
+  function obey() {
+    S.on = prefs.sounds; S.volume = prefs.high / 100;
+    M.volume = prefs.loud / 100;
+    M.play((roomful() ? here : prefs.music) ? prefs.tune || Lang.now : '');
+    document.body.classList.toggle('nohints', !prefs.hints);
+    if (link && link.table && way !== 'demo') link.table.o.pace = pace();
+  }
+  const pace = () => (ENV.pace || 1) * PACE[prefs.pace]; // of the computer birds at a table on this phone
+  const canBuzz = typeof navigator.vibrate === 'function' && matchMedia('(any-pointer: coarse)').matches;
+  const buzz = (x) => { if (prefs.buzz && canBuzz) navigator.vibrate(x); };
 
   // ---- pictures of the players -----------------------------------------
   // A seat says which picture it wears (f), by id. The table I host holds them all; at
@@ -157,6 +187,7 @@
     if (view === 'over') note('');
     else document.querySelectorAll('.fluff').forEach((x) => x.remove());
     for (const id of ['home', 'learn', 'online', 'lobby', 'play', 'over']) $(id).hidden = id !== view;
+    obey();
     layout();
   }
   const viewNow = () => document.body.dataset.view;
@@ -311,12 +342,12 @@
         setPile(e.c);
         sunIn(e.f);
         if (k === 'gust') S.gust(); else if (k === 'storm') S.storm(); else if (k === 'mixed') S.wild(); else if (k === 'magpie') S.magpie();
-        if (navigator.vibrate && e.s === cur) navigator.vibrate(12);
+        if (e.s === cur) buzz(12);
         return wait(fast() ? 0 : 90);
       }
       case 'draw':
       case 'caught': {
-        if (e.e === 'caught') { bubble(e.by, e.s === cur ? _('Caught you!') : _('Caught {name}!', { name: nameOf(next.seats[e.s]) }), true); S.caught(); if (e.s === cur && navigator.vibrate) navigator.vibrate([40, 40, 60]); }
+        if (e.e === 'caught') { bubble(e.by, e.s === cur ? _('Caught you!') : _('Caught {name}!', { name: nameOf(next.seats[e.s]) }), true); S.caught(); if (e.s === cur) buzz([40, 40, 60]); }
         else S.draw(e.n);
         const to = e.s === cur ? $('hand') : spot(e.s), jobs = [];
         for (let i = 0; i < Math.min(e.n, 5); i++) jobs.push(wait(i * 85).then(() => fly(A.back(), $('nest'), to, 300, 12)));
@@ -573,7 +604,7 @@
     y = free()[1] * 0.4; // faces tend to be above the middle
     return ask((done) => {
       const c = canvas(V, V), g = c.g, on = new Map();
-      const zoom = h('input', { type: 'range', className: 'slide', min: 0, max: 100, step: 'any', value: 0, 'aria-label': _('Zoom') });
+      const zoom = h('input', { type: 'range', min: 0, max: 100, step: 'any', value: 0, 'aria-label': _('Zoom') });
       const paint = () => {
         const [mx, my] = free();
         x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y)); // the picture always fills the frame
@@ -581,7 +612,7 @@
         g.fillStyle = '#150c28b0'; g.beginPath(); g.rect(0, 0, V, V); g.moveTo(V - 5, V / 2); g.arc(V / 2, V / 2, V / 2 - 5, 0, 2 * Math.PI); g.fill('evenodd');
         g.strokeStyle = '#ffd04a'; g.lineWidth = 7; g.beginPath(); g.arc(V / 2, V / 2, V / 2 - 5, 0, 2 * Math.PI); g.stroke();
       };
-      const closer = (r) => { const was = k; k = Math.max(1, Math.min(6, k * r)); x *= k / was; y *= k / was; zoom.value = 100 * Math.log(k) / Math.log(6); paint(); };
+      const closer = (r) => { const was = k; k = Math.max(1, Math.min(6, k * r)); x *= k / was; y *= k / was; zoom.value = 100 * Math.log(k) / Math.log(6); slid(zoom); paint(); };
       zoom.oninput = () => closer(6 ** (zoom.value / 100) / k);
       Object.assign(c, { className: 'fit', id: 'fit', tabIndex: 0 });
       c.setAttribute('aria-label', _('Drag to move it. Pinch, or use the slider, to zoom.'));
@@ -775,10 +806,24 @@
     drawMe(V);
     controls(P, mine);
     drawHand(news);
+    noChoice(V);
     if (way === 'demo') coach();
     layout();
     if (sheet.open && sheet.dataset.kind === 'pick' && g.turn !== cur) close(null);
-    if (news.length && g.turn === cur && !veil && news.some((e) => e.e !== 'say' && e.e !== 'call')) S.turn();
+    if (news.length && g.turn === cur && !veil && news.some((e) => e.e !== 'say' && e.e !== 'call')) { S.turn(); if (way !== 'solo' && way !== 'demo') buzz(30); }
+  }
+
+  let lazy = 0;
+  /** If I like it that way, the game draws for me when there is nothing else I could do. */
+  function noChoice(V) {
+    clearTimeout(lazy);
+    if (!prefs.auto || way === 'demo' || veil || V.turn !== cur || cur < 0 || (V.phase !== 'play' && V.phase !== 'hit')) return;
+    const my = myHand(), o = E.options(V, cur, my.hand, my.drawn), at = V.turns + V.phase + my.hand.length;
+    if (o.cards.length || o.doubt) return;
+    lazy = setTimeout(() => { // time to see it, and to catch somebody
+      const now = P && P.phase === 'play' && !veil ? viewOf(P) : null;
+      if (now && now.turn === cur && now.turns + now.phase + myHand().hand.length === at) act({ a: 'draw' });
+    }, (o.catch >= 0 ? 3200 : 1300) * Math.min(1, ENV.pace || 1));
   }
 
   function drawMe(V) {
@@ -902,7 +947,7 @@
     whoami(); // my picture lies at this table too
     l.begin();
   }
-  function quit() { if (link) link.close(); link = null; P = null; note(''); }
+  function quit() { if (link) link.close(); link = null; P = null; note(''); obey(); }
   function learn() {
     quit();
     way = ''; cur = -1; wired = ''; said = null;
@@ -950,9 +995,10 @@
     }
   }
   let held = new Map();
+  let lifted = -1; // with two taps to a card: the one that was tapped once
   function drawHand(news) {
     const box = $('hand'), my = myHand();
-    const hand = veil || cur < 0 ? [] : my.hand.slice().sort(E.byHand);
+    const hand = veil || cur < 0 ? [] : my.hand.slice().sort(ORDER[prefs.order]);
     const V = viewOf(P), o = cur >= 0 ? E.options(V, cur, my.hand, my.drawn) : { cards: [] };
     const W = box.clientWidth, L = plan(Math.max(1, hand.length), W, innerHeight * (sideways() ? 0.6 : 0.335));
     box.style.height = L.tall + 'px';
@@ -960,6 +1006,7 @@
     const nest = $('nest').getBoundingClientRect(), base = box.getBoundingClientRect();
     const keep = new Map();
     const came = held.size > 0 && news && news.length;
+    if (!o.cards.includes(lifted)) lifted = -1;
     hand.forEach((id, i) => {
       let x = held.get(id);
       const row = Math.floor(i / L.per), inRow = Math.min(L.per, hand.length - row * L.per), k = i - row * L.per;
@@ -976,7 +1023,7 @@
       x.style.zIndex = i + 1;
       x.style.visibility = '';
       const ok = o.cards.includes(id);
-      x.className = 'hc' + (ok ? ' ok' : V.turn === cur && !veil ? ' dim' : '') + (my.drawn === id || (isNew && came) ? ' new' : '');
+      x.className = 'hc' + (ok ? ' ok' : V.turn === cur && !veil ? ' dim' : '') + (id === lifted ? ' up' : '') + (my.drawn === id || (isNew && came) ? ' new' : '');
       if (isNew && !fast()) x.animate([{ transform: `translate(${nest.left - base.left}px,${nest.top - base.top}px) scale(1.1)`, opacity: 0.2 }, { transform: to, opacity: 1 }], { duration: 300, delay: came ? 0 : i * 28, easing: 'cubic-bezier(.3,.8,.4,1)', fill: 'backwards' });
       keep.set(id, x);
     });
@@ -999,6 +1046,14 @@
       else note(top.f === E.ANY ? _('It has to match {flock}', { flock }) : top.k === 'num' ? _('It has to match {flock} or the number', { flock }) : _('It has to match {flock} or the action', { flock }));
       return;
     }
+    if (prefs.twice && lifted !== id) {
+      held.forEach((x, k) => x.classList.toggle('up', k === id));
+      lifted = id;
+      S.say();
+      if (!store.get('twice')) { store.set('twice', 1); note(_('Tap it again to play it')); }
+      return;
+    }
+    lifted = -1; el.classList.remove('up');
     const m = { a: 'play', c: id };
     if (c.f === E.ANY) {
       m.f = await pickFlock(id, my.hand);
@@ -1031,7 +1086,7 @@
       const press = (x) => { for (const y of x.parentNode.children) y.setAttribute('aria-pressed', String(y === x)); check(); };
       const last = hand.length !== 3 ? null : h('div', { className: 'lastone' }, h('p', null, _('This leaves you one card.')), // so the call belongs here
         h('button', { className: 'btn call last', 'aria-pressed': 'false', click: (e) => { call = true; e.currentTarget.setAttribute('aria-pressed', 'true'); S.say(); } }, _('Last feather!')));
-      return [h('h2', null, _('Slip a feather away')), h('div', { className: 'few' }, hand.filter((x) => x !== id).sort(E.byHand).map((x) => h('button', { html: A.card(x), 'aria-pressed': 'false', 'aria-label': A.name(x), click: (e) => { g = x; press(e.currentTarget); } }))),
+      return [h('h2', null, _('Slip a feather away')), h('div', { className: 'few' }, hand.filter((x) => x !== id).sort(ORDER[prefs.order]).map((x) => h('button', { html: A.card(x), 'aria-pressed': 'false', 'aria-label': A.name(x), click: (e) => { g = x; press(e.currentTarget); } }))),
         others.length > 1 ? [h('h3', null, _('To whom?')), h('div', { className: 'takers' }, others.map(({ x, s }) => h('button', { 'aria-pressed': 'false', click: (e) => { to = s; press(e.currentTarget); } }, h('span', { html: birdOf(x, P.g.counts[s]) }), h('span', { dir: 'auto' }, nameOf(x)))))] : null, last, give].flat();
     }, { kind: 'pick' });
   }
@@ -1117,6 +1172,7 @@
     l.on.status = (s) => { if (link === l) note(s === 'on' ? '' : l.host ? _('No connection. The others are waiting for you') : s === 'wait' ? _('Waiting for the table to come back') : _('The table is out of reach'), s !== 'on'); };
     l.on.info = (i) => { if (link === l && i.ssid) note(''); if (link === l && P && P.phase === 'lobby') renderLobby(); };
     if (w !== 'solo') awake();
+    here = false; obey();
   }
   let stored = ''; // the pictures of that table, kept apart: they change seldom
   const noBack = () => { store.set('back', null); if (store.get('pictures')) store.set('pictures', null); stored = ''; };
@@ -1139,14 +1195,14 @@
   function solo() {
     store.set('played', 1);
     const last = store.get('solo') || {};
-    sit(N.local({ agent, pace: ENV.pace, rules: last.rules, save: saver('solo') }), 'solo');
+    sit(N.local({ agent, pace: pace(), rules: last.rules, save: saver('solo') }), 'solo');
     link.seat(Object.assign(whoami(), { tok: 'me' }));
     const bots = Array.isArray(last.bots) && last.bots.length ? last.bots.slice(0, 7) : ['normal', 'normal', 'normal'];
     for (const b of bots) link.send({ t: 'bot', level: b === 'claude' ? 'hard' : b });
     asBefore();
   }
   function pass() {
-    sit(N.local({ agent, pace: ENV.pace, save: saver('pass') }), 'pass');
+    sit(N.local({ agent, pace: pace(), save: saver('pass') }), 'pass');
     link.seat(Object.assign(whoami(), { tok: 'me', name: me.name || 'Player 1' }));
     const people = (store.get('people') || []).filter((x) => x && x.name !== me.name).slice(0, 7); // the same family as last time
     if (!people.length) people.push({ name: 'Player 2', bird: (me.bird + 1) % T.BIRDS });
@@ -1161,13 +1217,13 @@
     try {
       if (b.way === 'online') {
         if (!(await N.rooms.open())) throw 0;
-        sit(await N.rooms.host({ agent, pace: ENV.pace, saved: b.json, faces: pics, save: saver('online') }), 'online');
+        sit(await N.rooms.host({ agent, pace: pace(), saved: b.json, faces: pics, save: saver('online') }), 'online');
         link.seat({}); // the seat that was mine
       } else if (b.way === 'nearby') {
-        sit((N.nearby.here ? N.nearby : N.near).host({ agent, pace: ENV.pace, saved: b.json, faces: pics, save: saver('nearby') }), 'nearby');
+        sit((N.nearby.here ? N.nearby : N.near).host({ agent, pace: pace(), saved: b.json, faces: pics, save: saver('nearby') }), 'nearby');
         link.seat({});
       } else {
-        sit(N.local({ agent, pace: ENV.pace, saved: b.json, faces: pics, save: saver(b.way) }), b.way);
+        sit(N.local({ agent, pace: pace(), saved: b.json, faces: pics, save: saver(b.way) }), b.way);
         for (const x of link.table.seats) if (x.kind === 'human') { x.peer = 'here'; x.on = true; }
         link.table.change([]);
       }
@@ -1232,7 +1288,7 @@
     if (server) { sit(N.socket(wsUrl(), Object.assign({ t: 'host' }, whoami())), 'online'); keepCode(); asBefore(); return; }
     note(_('Opening a table'), true);
     try {
-      sit(await N.rooms.host({ agent, pace: ENV.pace, save: saver('online') }), 'online');
+      sit(await N.rooms.host({ agent, pace: pace(), save: saver('online') }), 'online');
       link.seat(whoami());
       asBefore();
       note('');
@@ -1376,7 +1432,7 @@
     $('where').textContent = _('Play nearby');
     drawWires([[5, 5], [2, 7], [8, 4]].map(([b, k], i) => ({ s: i, n: '', b, count: k, badge: '' })), { dir: 1, blow: true });
     $('online').replaceChildren(h('div', { className: 'scroll' },
-      h('button', { className: 'btn hot wide', click: async () => { S.wake(); if (!(await needName())) return; sit(N.near.host({ agent, pace: ENV.pace, save: saver('nearby') }), 'nearby'); link.seat(whoami()); asBefore(); } }, _('Open a table')),
+      h('button', { className: 'btn hot wide', click: async () => { S.wake(); if (!(await needName())) return; sit(N.near.host({ agent, pace: pace(), save: saver('nearby') }), 'nearby'); link.seat(whoami()); asBefore(); } }, _('Open a table')),
       h('h3', null, _('Or join one')), h('button', { className: 'btn wide', click: () => { S.wake(); scanHost(); } }, _('Scan the host\u2019s code')),
       h('p', { className: 'small', style: 'margin-top:16px' }, _('For phones on the same Wi-Fi or hotspot. It needs no internet: the cards go straight from phone to phone.')),
       h('button', { className: 'btn', style: 'margin-top:10px', click: plane }, _('How to play on a plane'))));
@@ -1556,12 +1612,96 @@
     wired = lobbyKey = actKey = ''; said = null; topCard = -1;
     $('pile').replaceChildren(); $('nest').replaceChildren();
     $('mybird').dataset.key = '';
+    obey(); // the tune goes with the language
     held.forEach((x) => x.remove()); held.clear();
     const v = viewNow();
     if (link && P) { if (!busy) render([]); if (way === 'demo' && spoken) $('msg').textContent = _(spoken); }
     else if (v === 'learn') learn(); else if (v === 'online') again(); else if (v === 'home') home();
     layout();
   }
+
+  // ---- settings --------------------------------------------------------
+
+  const ABOUT = {
+    en: ['English hornpipe', 'A sailors\u2019 dance for whistle, fiddle and mandolin.'],
+    da: ['Danish hopsa', 'A folk dance for accordion, fiddle and clarinet.'],
+    fa: ['Persian reng', 'A dance in Bayat-e Esfahan for santur, tar, kamancheh, ney and tombak.'],
+  };
+  const speaker = (waves) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10Z"/>' + (waves ? '<path d="M16 9c1.500 2 1.500 4 0 6M18.500 6.500c3 3.500 3 7.500 0 11"/>' : '') + '</svg>';
+  const typing = matchMedia('(any-hover: hover) and (any-pointer: fine)'); // a computer: there will be a keyboard too
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+  function settings() {
+    S.wake();
+    /** A switch with a name, and a line about what it does. */
+    const flip = (title, about, on, set) => {
+      const x = h('button', { className: 'flip', role: 'switch', 'aria-checked': String(on), click: () => { on = !on; x.setAttribute('aria-checked', String(on)); set(on); } }, h('span', null, h('b', null, title), about && (about.nodeType ? about : h('small', null, about))), h('i'));
+      return x;
+    };
+    /** From silent to loud. */
+    const loudness = (title, now, set) => {
+      const x = h('input', { type: 'range', min: 0, max: 100, step: 5, value: now, 'aria-label': title, 'aria-valuetext': num(now) + '%' });
+      slid(x).oninput = () => { slid(x).setAttribute('aria-valuetext', num(x.value) + '%'); set(+x.value); };
+      return h('div', { className: 'loud' }, h('i', { html: speaker(false) }), x, h('i', { html: speaker(true) }));
+    };
+    /** One of a few. */
+    const choice = (title, about, list, now, set) => {
+      const all = list.map(([k, t]) => h('button', { role: 'radio', 'aria-checked': String(k === now), click: () => { S.wake(); all.forEach((y, i) => y.setAttribute('aria-checked', String(list[i][0] === k))); set(k); } }, _(t)));
+      return h('div', { className: 'which' }, h('b', null, title), about ? h('small', null, about) : null, h('div', { className: 'seg', role: 'radiogroup', 'aria-label': title }, all));
+    };
+    const guest = roomful(), line = h('small');
+    const tell = () => {
+      line.textContent = M.state === 'missing' ? _('The music could not be loaded. It comes when there is internet.')
+        : guest && !here ? _('In one room only the host\u2019s phone plays it, so that you all hear it once.') : _(ABOUT[prefs.tune || Lang.now][1]);
+    };
+    M.onchange = tell;
+    tell();
+    const tune = h('select', { 'aria-label': _('Tune'), change: () => { prefer('tune', tune.value); tell(); } },
+      h('option', { value: '', selected: !prefs.tune }, _('Same as the language')), Object.keys(ABOUT).map((k) => h('option', { value: k, selected: k === prefs.tune }, _(ABOUT[k][0]))));
+    const key = (names, what) => h('p', null, h('span', { dir: 'ltr' }, names.map((x) => h('kbd', null, x))), _(what));
+    return ask((done) => [
+      h('div', { className: 'head' }, h('h2', null, _('Settings')), h('label', { className: 'tongue' }, tongues(settings))),
+      flip(_('Music'), line, guest ? here : prefs.music, (on) => { if (guest) { here = on; obey(); } else prefer('music', on); tell(); }),
+      loudness(_('Volume of the music'), prefs.loud, (x) => prefer('loud', x)),
+      h('div', { className: 'tune' }, h('b', null, _('Tune')), tune),
+      flip(_('Sounds'), _('Cards, wind and calls.'), prefs.sounds, (on) => { prefer('sounds', on); if (on) setTimeout(() => S.say(), 60); }),
+      loudness(_('Volume of the sounds'), prefs.high, (x) => { prefer('high', x); if (S.on && Date.now() - spokenAt > 160) { spokenAt = Date.now(); S.play(); } }),
+      apple ? h('p', { className: 'small', style: 'margin:0 2px 8px' }, _('Do you hear nothing? Check that this device is not on silent.')) : null,
+      canBuzz ? flip(_('Vibration'), _('A short buzz when it is your turn.'), prefs.buzz, (on) => { prefer('buzz', on); buzz(30); }) : null,
+      h('h3', null, _('Game controls')),
+      choice(_('Play a card with'), _('With two taps, the first lifts the card and the second plays it.'), [[false, 'One tap'], [true, 'Two taps']], prefs.twice, (x) => { lifted = -1; prefer('twice', x); redraw(); }),
+      choice(_('Sort my cards by'), '', [['flock', 'Flock'], ['number', 'Number'], ['dealt', 'As they come']], prefs.order, (x) => { prefer('order', x); redraw(); }),
+      flip(_('Show which cards fit'), _('On your turn the others get darker.'), prefs.hints, (on) => prefer('hints', on)),
+      flip(_('Draw by itself'), _('When there is nothing else you can do, the game draws for you.'), prefs.auto, (on) => { prefer('auto', on); redraw(); }),
+      !link || link.table ? choice(_('Speed of the computer birds'), '', [['calm', 'Calm'], ['normal', 'Normal'], ['quick', 'Quick']], prefs.pace, (x) => prefer('pace', x)) : null,
+      typing.matches ? [h('h3', null, _('Keyboard')), h('div', { className: 'keys' }, key(['\u2190', '\u2192'], 'Go from card to card'), key(['Enter'], 'Play the card'), key(['D'], 'Draw, take or keep'), key(['L'], 'Last feather!'), key(['C'], 'Catch somebody'), key(['M'], 'Music and sounds on or off'))] : null,
+      h('button', { className: 'btn hot wide', style: 'margin-top:16px', click: () => done(1) }, _('Done'))]).then(() => { if (M.onchange === tell) M.onchange = null; });
+  }
+  let spokenAt = 0;
+  const redraw = () => { if (P && link && P.phase === 'play' && !busy) render([]); };
+
+  // The same with a keyboard. By the place of a key, so it works with Persian letters on it as well.
+  let muted = null;
+  addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || sheet.open || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+    if (e.code === 'KeyM') {
+      const on = prefs.music || prefs.sounds;
+      if (on) muted = [prefs.music, prefs.sounds];
+      const [music, sounds] = on ? [false, false] : muted || [true, true];
+      prefer('music', music); prefer('sounds', sounds);
+      return note(on ? _('Music and sounds are off') : _('Music and sounds are on'));
+    }
+    if (viewNow() !== 'play' || veil) return;
+    const cards = [...$('hand').children], at = cards.indexOf(document.activeElement), press = (x) => { const b = document.querySelector('#acts ' + x); if (b) { e.preventDefault(); b.click(); } };
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+      if (!cards.length) return;
+      const by = e.code === 'ArrowLeft' ? -1 : 1;
+      cards[at < 0 ? (by > 0 ? 0 : cards.length - 1) : (at + by + cards.length) % cards.length].focus();
+      e.preventDefault();
+    } else if (e.code === 'KeyD') press(['.draw', '.take', '.keep'].find((x) => document.querySelector('#acts ' + x)) || '.draw');
+    else if (e.code === 'KeyL') press('.last');
+    else if (e.code === 'KeyC') press('.catch');
+  });
 
   // ---- wiring ----------------------------------------------------------
 
@@ -1581,10 +1721,7 @@
   $('back').addEventListener('click', () => (link ? leave() : home()));
   $('how').addEventListener('click', howto);
   $('talk').addEventListener('click', () => ask((done) => [h('h2', null, _('Say it')), h('div', { className: 'btns' }, CHIRPS.map((t, x) => h('button', { className: 'btn', click: () => { done(1); if (link) link.send({ t: 'say', s: cur, x }); } }, _(t))))]));
-  const quiet = store.get('quiet');
-  S.on = !quiet;
-  $('sound').setAttribute('aria-pressed', String(!quiet));
-  $('sound').addEventListener('click', () => { S.on = !S.on; store.set('quiet', !S.on); $('sound').setAttribute('aria-pressed', String(S.on)); if (S.on) setTimeout(() => S.say(), 60); });
+  $('gear').addEventListener('click', settings);
 
   /** The Android back button: true if the page had something to close. */
   window.LFBack = () => {
@@ -1611,6 +1748,8 @@
     N.rooms.open();
   }
 
+  M.keep = site && window.isSecureContext;
+  if (!store.get('heard')) M.onfirst = () => { store.set('heard', 1); if (!sheet.open) note(_('Music and settings: tap the gear')); };
   dressPage();
   home();
   if (document.fonts) document.fonts.ready.then(layout);
