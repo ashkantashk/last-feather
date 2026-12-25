@@ -11,7 +11,7 @@ const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
 /** The player in a page without a loudspeaker: enough to look at what it knows. */
 function player() {
-  const root = { addEventListener() {}, LFSound: { ctx: null, want() {}, opened() {}, loud: (x) => x } };
+  const root = { addEventListener() {}, LFSound: { ctx: null, want() {}, opened() {}, renewed() {}, loud: (x) => x } };
   new Function('window', read('js/music.js'))(root);
   return root.LFMusic;
 }
@@ -52,4 +52,10 @@ test('nothing plays before somebody has touched the page', async () => {
   assert.deepStrictEqual([M.state, M.now], ['', null]);
   await M.play('');
   assert.strictEqual(M.state, '');
+});
+
+test('the settings show the version that this is', () => {
+  const v = /const VERSION = '([\d.]+)'/.exec(read('js/ui.js'))[1];
+  assert.strictEqual(require('../package.json').version, v + '.0');
+  assert.match(fs.readFileSync(path.join(root, '../android/AndroidManifest.xml'), 'utf8'), new RegExp(`android:versionName="${v}"`));
 });

@@ -65,6 +65,7 @@
 
   // ---- how I like to play ----------------------------------------------
 
+  const VERSION = '1.6';
   const PACE = { calm: 1.7, normal: 1, quick: 0.5 };
   const KINDS = ['num', 'perch', 'cross', 'gust', 'magpie', 'mixed', 'storm'];
   const ORDER = {
@@ -73,7 +74,7 @@
     dealt: () => 0,
   };
   const hushed = !!store.get('quiet'); // the button there was before this window
-  const prefs = { music: !hushed, tune: '', loud: 60, sounds: !hushed, high: 60, buzz: true, twice: false, hints: true, auto: false, order: 'flock', pace: 'normal' };
+  const prefs = { music: !hushed, tune: '', loud: 70, sounds: !hushed, high: 70, silent: true, buzz: true, twice: false, hints: true, auto: false, order: 'flock', pace: 'normal' };
   for (const [k, v] of Object.entries(store.get('prefs') || {})) if (typeof v === typeof prefs[k] && !(k === 'order' && !ORDER[v]) && !(k === 'pace' && !PACE[v])) prefs[k] = v;
   const prefer = (k, v) => { prefs[k] = v; store.set('prefs', prefs); obey(); };
   let here = false; // music on this phone too, at a table where somebody else's phone plays it
@@ -81,7 +82,7 @@
   /** Everybody in one room, and I am not the host: then the host's phone has the music, or everybody would hear it several times at once. */
   const roomful = () => !!ENV.single || (!!link && !link.host && (way === 'nearby' || (lan && way === 'online')) && !amHost());
   function obey() {
-    S.on = prefs.sounds; S.volume = prefs.high / 100;
+    S.silent = prefs.silent; S.on = prefs.sounds; S.volume = prefs.high / 100;
     M.volume = prefs.loud / 100;
     M.play((roomful() ? here : prefs.music) ? prefs.tune || Lang.now : '');
     document.body.classList.toggle('nohints', !prefs.hints);
@@ -1629,7 +1630,6 @@
   };
   const speaker = (waves) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10Z"/>' + (waves ? '<path d="M16 9c1.500 2 1.500 4 0 6M18.500 6.500c3 3.500 3 7.500 0 11"/>' : '') + '</svg>';
   const typing = matchMedia('(any-hover: hover) and (any-pointer: fine)'); // a computer: there will be a keyboard too
-  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
   function settings() {
     S.wake();
@@ -1651,22 +1651,25 @@
     };
     const guest = roomful(), line = h('small');
     const tell = () => {
-      line.textContent = M.state === 'missing' ? _('The music could not be loaded. It comes when there is internet.')
+      line.textContent = S.ios && S.stuck ? _('This phone gives the game no sound right now. Close this app completely, then open the game again.') : M.state === 'missing' ? _('The music could not be loaded. It comes when there is internet.')
         : guest && !here ? _('In one room only the host\u2019s phone plays it, so that you all hear it once.') : _(ABOUT[prefs.tune || Lang.now][1]);
     };
     M.onchange = tell;
     tell();
+    const about = h('p', { className: 'about' }), look = setInterval(() => { if (S.ios) { about.lastChild.textContent = S.report; if (S.stuck) tell(); } }, 700);
+    about.append(_('Version {n}', { n: num(VERSION) }) + ' ', h('bdi', { dir: 'ltr' }, S.ios ? S.report : ''));
     const tune = h('select', { 'aria-label': _('Tune'), change: () => { prefer('tune', tune.value); tell(); } },
       h('option', { value: '', selected: !prefs.tune }, _('Same as the language')), Object.keys(ABOUT).map((k) => h('option', { value: k, selected: k === prefs.tune }, _(ABOUT[k][0]))));
     const key = (names, what) => h('p', null, h('span', { dir: 'ltr' }, names.map((x) => h('kbd', null, x))), _(what));
     return ask((done) => [
       h('div', { className: 'head' }, h('h2', null, _('Settings')), h('label', { className: 'tongue' }, tongues(settings))),
-      flip(_('Music'), line, guest ? here : prefs.music, (on) => { if (guest) { here = on; obey(); } else prefer('music', on); tell(); }),
+      flip(_('Music'), line, guest ? here : prefs.music, (on) => { if (guest) { here = on; obey(); } else prefer('music', on); if (on) S.fresh(); tell(); }),
       loudness(_('Volume of the music'), prefs.loud, (x) => prefer('loud', x)),
       h('div', { className: 'tune' }, h('b', null, _('Tune')), tune),
-      flip(_('Sounds'), _('Cards, wind and calls.'), prefs.sounds, (on) => { prefer('sounds', on); if (on) setTimeout(() => S.say(), 60); }),
+      flip(_('Sounds'), _('Cards, wind and calls.'), prefs.sounds, (on) => { prefer('sounds', on); if (on) { S.fresh(); S.say(); } }),
       loudness(_('Volume of the sounds'), prefs.high, (x) => { prefer('high', x); if (S.on && Date.now() - spokenAt > 160) { spokenAt = Date.now(); S.play(); } }),
-      apple ? h('p', { className: 'small', style: 'margin:0 2px 8px' }, _('Do you hear nothing? Check that this device is not on silent.')) : null,
+      S.ios ? [flip(_('Also on silent'), _('You hear the game even when this device is on silent. Music from other apps stops.'), prefs.silent, (on) => { prefer('silent', on); S.say(); }),
+        h('p', { className: 'small', style: 'margin:0 2px 8px' }, _('Do you hear nothing? Turn it up with the buttons on the side. If that does not help, close this app completely and open the game again.'))] : null,
       canBuzz ? flip(_('Vibration'), _('A short buzz when it is your turn.'), prefs.buzz, (on) => { prefer('buzz', on); buzz(30); }) : null,
       h('h3', null, _('Game controls')),
       choice(_('Play a card with'), _('With two taps, the first lifts the card and the second plays it.'), [[false, 'One tap'], [true, 'Two taps']], prefs.twice, (x) => { lifted = -1; prefer('twice', x); redraw(); }),
@@ -1675,7 +1678,7 @@
       flip(_('Draw by itself'), _('When there is nothing else you can do, the game draws for you.'), prefs.auto, (on) => { prefer('auto', on); redraw(); }),
       !link || link.table ? choice(_('Speed of the computer birds'), '', [['calm', 'Calm'], ['normal', 'Normal'], ['quick', 'Quick']], prefs.pace, (x) => prefer('pace', x)) : null,
       typing.matches ? [h('h3', null, _('Keyboard')), h('div', { className: 'keys' }, key(['\u2190', '\u2192'], 'Go from card to card'), key(['Enter'], 'Play the card'), key(['D'], 'Draw, take or keep'), key(['L'], 'Last feather!'), key(['C'], 'Catch somebody'), key(['M'], 'Music and sounds on or off'))] : null,
-      h('button', { className: 'btn hot wide', style: 'margin-top:16px', click: () => done(1) }, _('Done'))]).then(() => { if (M.onchange === tell) M.onchange = null; });
+      h('button', { className: 'btn hot wide', style: 'margin-top:16px', click: () => done(1) }, _('Done')), about]).then(() => { clearInterval(look); if (M.onchange === tell) M.onchange = null; });
   }
   let spokenAt = 0;
   const redraw = () => { if (P && link && P.phase === 'play' && !busy) render([]); };

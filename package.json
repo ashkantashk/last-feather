@@ -1,12 +1,12 @@
 {
   "name": "last-feather",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "A card game for 2 to 8 players: solo, on one phone, on home Wi-Fi or across the internet.",
   "private": true,
   "license": "MIT",
   "scripts": {
     "start": "node server/server.js",
-    "test": "node --test test/engine.test.js test/demo.test.js test/table.test.js test/lang.test.js test/face.test.js test/net.test.js test/music.test.js test/relay.test.js test/near.test.js test/server.test.js",
+    "test": "node --test test/engine.test.js test/demo.test.js test/table.test.js test/lang.test.js test/face.test.js test/net.test.js test/sound.test.js test/music.test.js test/relay.test.js test/near.test.js test/server.test.js",
     "arena": "node test/arena.js"
   },
   "engines": { "node": ">=18" }
