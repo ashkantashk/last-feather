@@ -12,9 +12,11 @@
   const S = root.LFSound;
   const TUNES = { en: ['hornpipe', 4726154 / 48000], da: ['hopsa', 4430769 / 48000], fa: ['reng', 4838400 / 48000] };
   const PATIENCE = 20000;   // before it asks again for a tune that did not come
+  const FULL = 1.25;        // at the loudest: the files leave some room above them
   let want = '', volume = 0.6, state = '', live = null, have = null, coming = '', failed = 0;
   let level = null, back = null; // two controls in a row: the slider, and stepping back for a moment
   const left = {};          // where each tune was left, in seconds
+  const files = {};         // those on their way, or here but not read yet
 
   const M = { TUNES, onchange: null, onfirst: null, keep: false };
   function be(x) { if (state !== x) { state = x; if (M.onchange) M.onchange(); } }
@@ -34,12 +36,27 @@
     return [at / r, at / r + len];
   }
 
-  async function load(key) {
+  async function get(key) {
     const url = 'music/' + TUNES[key][0] + '.mp3', r = await fetch(url);
     if (!r.ok) throw new Error(r.status);
     const copy = M.keep && root.caches ? r.clone() : null, data = await r.arrayBuffer();
     if (copy) root.caches.open('last-feather').then((c) => c.match(url).then((x) => x || c.put(url, copy))).catch(() => {}); // for when there is no internet
-    return new Promise((ok, no) => { const p = S.ctx.decodeAudioData(data, ok, no); if (p && p.then) p.then(ok, no); }); // older iPhones know only the first way
+    return data;
+  }
+  const file = (key) => files[key] || (files[key] = get(key).catch((e) => { delete files[key]; throw e; }));
+  async function load(key) {
+    const data = await file(key), rate = S.ctx ? S.ctx.sampleRate : 48000, Off = root.OfflineAudioContext || root.webkitOfflineAudioContext;
+    const read = (c, d) => new Promise((ok, no) => { const p = c.decodeAudioData(d, ok, no); if (p && p.then) p.then(ok, no); }); // older iPhones know only the first way to answer
+    delete files[key];
+    try { if (Off) return await read(new Off(2, 1, rate), data.slice(0)); } catch (e) { /* then with the real one */ } // apart from the way out, which may have to go meanwhile
+    return read(S.ctx, data);
+  }
+  /** Fetch it while nobody has tapped yet, and the music can start with the first tap. */
+  function soon(key) {
+    const line = root.navigator && root.navigator.connection;
+    if (!root.document || (line && line.saveData)) return;
+    const go = () => setTimeout(() => { if (want === key && !S.ctx) file(key).catch(() => {}); }, 600);
+    if (root.document.readyState === 'complete') go(); else root.addEventListener('load', go, { once: true });
   }
 
   function hush(fade) {
@@ -56,15 +73,16 @@
     const c = S.ctx, t = c.currentTime, at = left[key] || 0;
     if (!level) {
       level = c.createGain(); back = c.createGain();
-      level.gain.value = S.loud(volume);
+      level.gain.value = FULL * S.loud(volume);
       level.connect(back); back.connect(c.destination);
     }
+    const change = !!live;
     hush(0.6);
     const src = c.createBufferSource(), gain = c.createGain();
     src.buffer = have.buffer; src.loop = true;
     [src.loopStart, src.loopEnd] = have.seam;
     gain.gain.setValueAtTime(0, t);
-    gain.gain.linearRampToValueAtTime(1, t + 1.2);
+    gain.gain.linearRampToValueAtTime(1, t + (change ? 1.2 : 0.4));
     src.connect(gain); gain.connect(level);
     src.start(t, have.seam[0] + at);
     live = { key, src, gain, since: t - at };
@@ -104,14 +122,19 @@
     want = key;
     if (key) failed = 0; else setTimeout(() => { if (!want) have = null; }, 30000); // a tune takes a lot of memory
     S.want('music', !!key);
+    if (key && !S.ctx) soon(key);
     return tick();
   };
   Object.defineProperties(M, {
     state: { get: () => state },
-    volume: { get: () => volume, set(x) { volume = x; if (level) level.gain.setTargetAtTime(S.loud(x), S.ctx.currentTime, 0.04); } },
+    volume: { get: () => volume, set(x) { volume = x; if (level) level.gain.setTargetAtTime(FULL * S.loud(x), S.ctx.currentTime, 0.04); } },
     now: { get: () => (live ? { key: live.key, at: (S.ctx.currentTime - live.since) % TUNES[live.key][1], seam: have && have.seam } : null) },
   });
   S.opened(tick);
+  S.renewed((ran) => { // all of this lay on the old way out
+    if (live) left[live.key] = (ran - live.since) % TUNES[live.key][1];
+    live = level = back = null;
+  });
   S.under = (s) => {
     if (!back) return;
     const t = S.ctx.currentTime;
