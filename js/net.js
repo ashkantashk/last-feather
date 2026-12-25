@@ -5,6 +5,7 @@
  *   link.on.state(P, mine)               the public view, and my own seats
  *   link.on.no(msg)                      the table refused something
  *   link.on.status('on' | 'wait' | 'off') is the table reachable?
+ *   link.on.face(id, picture)            a picture I asked for with {t: 'want', id}
  *   link.close()
  *
  *   LFNet.local()    the table is in this page: solo, or one phone passed round
@@ -16,11 +17,13 @@
  */
 (function (root) {
   'use strict';
-  const T = root.LFTable;
+  const T = root.LFTable, F = root.LFFace;
 
   // a new name has to survive the next time this page checks in at the table
-  const renamed = (who, m) => (m.t === 'me' ? Object.assign({}, who, m.name && { name: m.name }, m.bird >= 0 && { bird: m.bird }) : who);
-  const newLink = (kind) => ({ kind, on: { state() {}, no() {}, status() {} }, send() {}, close() {}, host: false, code: '' });
+  const renamed = (who, m) => (m.t === 'me' ? Object.assign({}, who, m.name && { name: m.name }, m.bird >= 0 && { bird: m.bird }, m.face !== undefined && { face: m.face }) : who);
+  const newLink = (kind) => ({ kind, on: { state() {}, no() {}, status() {}, face() {} }, send() {}, close() {}, host: false, code: '' });
+  /** A picture that came in: only if it is one, and the one it says it is. */
+  const picture = (link, m) => { if (F.ok(m.d) && F.id(m.d) === m.id) link.on.face(m.id, m.d); };
 
   // ---- who I am, on this device ----------------------------------------
   // One identity per open tab. A tab that was closed (or that the phone threw
@@ -57,7 +60,7 @@
 
   function local(o) {
     const link = newLink('local');
-    const opts = { sync: (P, priv) => link.on.state(P, priv.get('here') || []), tell: (p, m) => link.on.no(m), agent: o.agent, pace: o.pace || 1, save: o.save };
+    const opts = { sync: (P, priv) => link.on.state(P, priv.get('here') || []), tell: (p, m) => link.on.no(m), agent: o.agent, pace: o.pace || 1, save: o.save, faces: o.faces };
     const table = o.saved ? T.Table.load(o.saved, opts) : new T.Table(Object.assign(opts, { rules: o.rules }));
     link.host = true;
     link.table = table;
@@ -125,6 +128,57 @@
   }
   const short = (pub) => pub.slice(4, 16);
 
+  /**
+   * The pictures at an online table. They are too big to stand beside the cards in 4 KB,
+   * so they go their own way: the host shows one piece after the other to the whole table,
+   * and every page keeps what it was missing. They are sealed with a key that only the
+   * people at the table are given, so nobody else on the page or at a relay can see them.
+   *
+   * On claude.ai that way is a second room; relays pass on single messages.
+   */
+  function album(ns, room, code) {
+    const raw = random(32), queue = [], pile = F.gather(), early = [], seen = [];
+    let way = null, busy = false, closed = false, key = null, off = () => {}, got = () => {};
+    const open = () => way || (way = (async () => {
+      if (room.shout) return { put: (p) => room.shout(p), rest: 60, hear: (f) => room.onShout(f) };
+      const r = await ns.join('pictures-' + code.toLowerCase());
+      return { put: (p) => r.presence({ p }), rest: 280, leave: () => r.leave(),
+        hear: (f) => r.onPeers((ch) => { for (const p of ch.peers) if (!p.sameTab && p.presence && typeof p.presence.p === 'string') f(p.presence.p); }) };
+    })());
+    const keyFrom = (k) => subtle.importKey('raw', unb64(k), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    async function run() {
+      if (busy) return;
+      busy = true;
+      try {
+        const w = await open();
+        if (!key) key = await keyFrom(raw);
+        while (queue.length && !closed) {
+          await w.put(await seal(key, queue.shift()));
+          await new Promise((r) => setTimeout(r, w.rest));
+        }
+      } catch (e) { queue.length = 0; way = null; } // no second room to be had: then it stays with the birds
+      busy = false;
+    }
+    async function read(p) {
+      if (seen.includes(p)) return; // two relays bring everything twice
+      if (!key) { early.push(p); early.splice(0, early.length - 12); return; } // the key is on its way
+      seen.push(p); seen.splice(0, seen.length - 12);
+      try { const m = await unseal(key, p), d = pile.add(m); if (d) got(m.id, d); } catch (e) { /* not from this table */ }
+    }
+    return {
+      raw,
+      get open() { return !!key; },
+      show(id, d) { // to everybody who is missing it
+        if (closed || queue.some((x) => x.id === id)) return;
+        F.cut(d).forEach((x, i, all) => queue.push({ id, i, n: all.length, d: x }));
+        run();
+      },
+      async watch(f) { got = f; const w = await open(); if (!closed) off = w.hear(read); },
+      async unlock(k) { if (!key) { key = await keyFrom(k); early.splice(0).forEach(read); } },
+      close() { closed = true; off(); if (way) way.then((w) => w.leave && w.leave()).catch(() => {}); },
+    };
+  }
+
   const rooms = {
     ns: null,
     state: 'none', // none, asking, ready
@@ -165,27 +219,39 @@
       const players = new Map(); // public key -> {key, last, seen}
       const peers = new Map();   // peer -> public key
       const epoch = random(6);   // new each time the table is opened here, so guests know to check in again
-      let n = 0, chan = null, closed = false, listed = '';
+      let n = 0, chan = null, closed = false, listed = '', pics = null;
 
-      const opts = { agent: o.agent, pace: o.pace || 1, save: o.save, tell, sync: (P, priv) => { link.on.state(P, priv.get('here') || []); publish(P, priv); } };
+      const opts = { agent: o.agent, pace: o.pace || 1, save: o.save, faces: o.faces, tell, sync: (P, priv) => { link.on.state(P, priv.get('here') || []); publish(P, priv); } };
       const table = o.saved ? T.Table.load(o.saved, opts) : new T.Table(Object.assign(opts, { code: T.newCode() }));
       link.table = table; link.code = table.code; link.host = true;
       chan = await this.channel(table.code);
+      pics = album(rooms.ns, chan.room, table.code);
 
       function tell(peer, m) {
         if (peer === 'here') return link.on.no(m);
+        if (m.t === 'face') return pics && pics.show(m.id, m.d);
         const x = players.get(peer);
         if (x) x.note = Object.assign({ i: Date.now() }, m);
       }
-      async function publish(P, priv) {
-        const v = ++n, x = {};
+      /** What the others get. lean: only what the game cannot do without, for a very full table. */
+      async function pack(P, priv, lean) {
+        const x = {}, now = Date.now();
         for (const [pub, pl] of players) {
           if (!pl.key || !pl.here) continue;
-          x[short(pub)] = await seal(pl.key, { m: priv.get(pub) || [], a: pl.last, n: pl.note });
+          const mine = { m: priv.get(pub) || [], a: pl.last };
+          if (!lean && pl.note && now - pl.note.i < 15000) mine.n = pl.note;
+          if (!lean && pl.asks && pics && table.seats.some((s) => s.peer === pub)) mine.k = pics.raw; // only with a seat
+          x[short(pub)] = await seal(pl.key, mine);
         }
-        const p = rooms.ns.relay ? JSON.stringify(P) : await squeeze(P); // relays take more, and iPhones before iOS 16.4 cannot unpack it
+        if (lean) P = Object.assign({}, P, { ev: P.ev.slice(-3) });
+        return { c: table.code, h: keys.pub, e: epoch, p: rooms.ns.relay ? JSON.stringify(P) : await squeeze(P), x }; // relays take more, and iPhones before iOS 16.4 cannot unpack it
+      }
+      async function publish(P, priv) {
+        const v = ++n;
+        let g = await pack(P, priv);
+        if (!rooms.ns.relay && JSON.stringify(g).length > 4000) g = await pack(P, priv, true);
         if (v !== n || closed || !chan) return; // a newer state is on its way
-        chan.room.presence({ g: { c: table.code, h: keys.pub, e: epoch, p, x } }).catch(() => {});
+        chan.room.presence({ g }).catch(() => {});
         const line = JSON.stringify([P.phase !== 'lobby', P.seats.length]);
         if (line !== listed) { // the list of open tables everyone sees
           listed = line;
@@ -217,7 +283,8 @@
             for (const { i, m } of list) {
               if (!(i > pl.last)) continue;
               pl.last = i; news = true;
-              if (m.t === 'join') table.join(g.k, { name: m.name, bird: m.bird, tok: g.k });
+              if (m.t === 'want') pl.asks = !!m.k; // they have no key to the pictures yet
+              if (m.t === 'join') table.join(g.k, { name: m.name, bird: m.bird, face: m.face, tok: g.k });
               else table.hear(g.k, m);
             }
             if (news) again(); // so they know what arrived
@@ -243,7 +310,7 @@
       link.seat = (who) => table.join('here', Object.assign({ tok: 'host' }, who));
       link.send = (m) => table.hear('here', m);
       link.close = () => {
-        closed = true; off(); off2(); table.close();
+        closed = true; off(); off2(); table.close(); pics.close();
         if (chan.own) chan.room.leave().catch(() => {}); else rooms.ns.presence({ g: null }).catch(() => {});
         rooms.ns.presence({ t: null }).catch(() => {});
       };
@@ -256,17 +323,26 @@
       const keys = await myKeys();
       const chan = await this.channel(code);
       let host = null, epoch = '', key = null, out = [], lastI = 0, seen = '', closed = false, noted = 0, busy = false, next = null, gone = null, sent = 0;
+      let pics = null, parcels = []; // parcels: my own picture, in pieces
 
       const publish = async () => {
         const g = { c: code, k: keys.pub };
         sent = Date.now();
+        // a piece of a picture nearly fills the 4 KB: if moves have to go with it, the moves go first
+        if (out.length > 1 && text.encode(JSON.stringify(out)).length > 2850) { parcels.unshift(...out.filter((o) => o.m.t === 'face').map((o) => o.m)); out = out.filter((o) => o.m.t !== 'face'); }
         if (out.length && key) g.q = await seal(key, out);
         if (!closed) chan.room.presence({ g }).catch(() => {});
       };
+      const push = (m) => { lastI = Math.max(lastI + 1, Date.now()); out.push({ i: lastI, m }); };
+      const parcel = () => { if (!parcels.length || out.length) return false; push(parcels.shift()); return true; }; // one at a time, when nothing else is waiting
       link.send = (m) => {
         who = renamed(who, m);
-        lastI = Math.max(lastI + 1, Date.now());
-        out.push({ i: lastI, m });
+        if (m.t === 'face') { parcels.push(m); if (parcel()) publish(); return; }
+        if (m.t === 'want') {
+          if (!pics) { pics = album(this.ns, chan.room, code); pics.watch((id, d) => link.on.face(id, d)).catch(() => {}); }
+          m = Object.assign({}, m, { k: pics.open ? 0 : 1 });
+        }
+        push(m);
         publish();
       };
       const read = async (g) => {
@@ -274,12 +350,13 @@
         busy = true;
         try {
           if (host !== g.h) { host = g.h; key = await sharedKey(keys.priv, g.h); }
-          if (epoch !== g.e) { epoch = g.e; out = []; link.send(Object.assign({ t: 'join' }, who)); }
+          if (epoch !== g.e) { epoch = g.e; out = []; parcels = []; if (pics) { pics.close(); pics = null; } link.send(Object.assign({ t: 'join' }, who)); }
           const P = await unsqueeze(g.p);
           const x = g.x && g.x[short(keys.pub)];
           const me = x ? await unseal(key, x) : { m: [], a: 0 };
+          if (me.k && pics) pics.unlock(me.k).catch(() => {});
           const left = out.filter((o) => o.i > me.a);
-          if (left.length !== out.length) { out = left; publish(); }
+          if (left.length !== out.length) { out = left; parcel(); publish(); }
           if (me.n && me.n.i > noted) { noted = me.n.i; link.on.no(me.n); }
           if (!closed && me.a) link.on.state(P, me.m);
         } catch (e) { /* a torn update; the next one is on its way */ }
@@ -304,7 +381,7 @@
       publish();
       link.close = () => {
         if (closed) return;
-        closed = true; clearTimeout(lost); clearTimeout(gone); clearInterval(nag); off(); off2();
+        closed = true; clearTimeout(lost); clearTimeout(gone); clearInterval(nag); off(); off2(); if (pics) pics.close();
         if (chan.own) chan.room.leave().catch(() => {}); else rooms.ns.presence({ g: null }).catch(() => {});
       };
       return link;
@@ -313,7 +390,7 @@
 
   // ---- a Last Feather server -------------------------------------------
 
-  /** hello: {t: 'host' | 'join', code, name, bird} */
+  /** hello: {t: 'host' | 'join', code, name, bird, face} */
   function socket(url, hello) {
     const link = newLink('server');
     let ws = null, closed = false, tries = 0, waiting = [];
@@ -331,6 +408,7 @@
         try { m = JSON.parse(e.data); } catch (x) { return; }
         if (m.t === 'in') { link.code = m.code; hello = Object.assign({}, hello, { t: 'join', code: m.code }); }
         else if (m.t === 'state') link.on.state(m.P, m.mine);
+        else if (m.t === 'face') picture(link, m);
         else if (m.t === 'no') { if (m.out) link.close(); link.on.no(m); }
       };
       ws.onclose = () => {
@@ -354,7 +432,7 @@
   function hosted(kind, o, send) {
     const link = newLink(kind), joined = new Map(); // peer -> who they are
     const opts = {
-      agent: o.agent, pace: o.pace || 1, save: o.save, tell: (p, m) => (p === 'here' ? link.on.no(m) : send(p, m)),
+      agent: o.agent, pace: o.pace || 1, save: o.save, faces: o.faces, tell: (p, m) => (p === 'here' ? link.on.no(m) : send(p, m)),
       sync: (P, priv) => {
         link.on.state(P, priv.get('here') || []);
         for (const p of joined.keys()) send(p, { t: 'state', P, mine: priv.get(p) || [] });
@@ -366,7 +444,7 @@
       if (m.t === 'join' || m.t === 'host') {
         joined.set(p, 'r:' + m.tok);
         send(p, { t: 'in', code: table.code });
-        table.join(p, { name: m.name, bird: m.bird, tok: 'r:' + m.tok });
+        table.join(p, { name: m.name, bird: m.bird, face: m.face, tok: 'r:' + m.tok });
       } else if (joined.has(p)) table.hear(p, m);
     };
     link.gone = (p, forGood) => { table.gone(p); if (forGood) joined.delete(p); };
@@ -397,6 +475,7 @@
       line.on.msg = (m) => {
         if (m.t === 'in') link.code = m.code;
         else if (m.t === 'state') link.on.state(m.P, m.mine);
+        else if (m.t === 'face') picture(link, m);
         else if (m.t === 'no') { if (m.out) link.close(); link.on.no(m); }
       };
       line.on.gone = (forGood) => {
@@ -447,6 +526,7 @@
           try { m = JSON.parse(e.d); } catch (x) { return; }
           if (m.t === 'in') link.code = m.code;
           else if (m.t === 'state') link.on.state(m.P, m.mine);
+          else if (m.t === 'face') picture(link, m);
           else if (m.t === 'no') { if (m.out) link.close(); link.on.no(m); }
         } else if (e.e === 'close') {
           if (!up || ++tries > 8) { link.close(); link.on.no({ why: up ? 'Lost the Bluetooth connection.' : 'Could not connect. Is a table open on that phone?', out: 1 }); }

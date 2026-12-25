@@ -1,0 +1,15 @@
+{
+  "name": "Sidste fjer",
+  "short_name": "Sidste fjer",
+  "description": "Et kortspil for 2 til 8 spillere",
+  "lang": "da",
+  "dir": "ltr",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#2a1c45",
+  "theme_color": "#8ad3d3",
+  "icons": [
+    { "src": "icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

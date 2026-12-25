@@ -10,18 +10,23 @@
  *     tell(peer, msg)  a message for one peer, such as a refusal
  *     agent(ctx)       optional: a language model that plays 'claude' seats
  *
- *   table.join(peer, {name, bird, tok})   take a seat, or come back to it
+ *   table.join(peer, {name, bird, tok, face})   take a seat, or come back to it
  *   table.hear(peer, msg)                 a message from that peer
  *   table.gone(peer)                      the connection dropped
+ *
+ * A player may wear a picture of their own (face.js). The seat carries its id: f once
+ * the table has the picture, fw while the table is still waiting for that player to
+ * send it, in messages {t: 'face', id, i, n, d}. Everybody else asks for it with
+ * {t: 'want', id}.
  */
 (function (root, make) {
   const node = typeof module === 'object' && module.exports;
   const E = node ? require('./engine.js') : root.LFEngine;
   const B = node ? require('./bots.js') : root.LFBots;
-  const api = make(E, B);
+  const api = make(E, B, node ? require('./face.js') : root.LFFace);
   if (node) module.exports = api;
   else root.LFTable = api;
-})(typeof self !== 'undefined' ? self : this, function (E, B) {
+})(typeof self !== 'undefined' ? self : this, function (E, B, F) {
   'use strict';
 
   const MAX = 8;
@@ -35,7 +40,9 @@
     const c = typeof crypto !== 'undefined' && crypto.getRandomValues ? crypto : null;
     return c ? c.getRandomValues(new Int32Array(1))[0] : (Math.random() * 4294967296) | 0;
   };
-  const clean = (x, k) => String(x === undefined || x === null ? '' : x).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f<>]/g, '').trim().slice(0, k);
+  /** Text from a player: nothing invisible in it but the half-space that belongs between two Persian letters. */
+  const clean = (x, k) => String(x === undefined || x === null ? '' : x).replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200d-\u200f\u2028-\u202e\u2060-\u206f<>]/g, '')
+    .replace(/\u200c+/g, '\u200c').trim().slice(0, k).replace(/(^|[^\u0620-\u06ff])\u200c|\u200c(?![\u0620-\u06ff])/g, '$1').trim();
   const whole = (x, lo, hi, or) => (Number.isInteger(x) && x >= lo && x <= hi ? x : or);
 
   class Table {
@@ -57,6 +64,8 @@
       this.due = 0;
       this.asking = null;
       this.closed = false;
+      this.faces = new Map(o.faces || []); // the pictures worn at this table, by id
+      this.parts = F.gather();
     }
 
     // ---- who is here ---------------------------------------------------
@@ -72,6 +81,7 @@
         seat.peer = peer; seat.on = true; seat.auto = false; seat.offAt = 0; seat.left = false;
         if (seat.kind === 'bot') { seat.kind = 'human'; seat.level = null; }
         if (who.name) seat.name = this.unique(clean(who.name, 14) || seat.name, seat);
+        if (who.face !== undefined) this.wear(seat, who.face);
         if (!this.seats.some((x) => x.host && x.kind === 'human')) this.crown(seat);
         this.change([]);
         return this.seats.indexOf(seat);
@@ -94,8 +104,16 @@
         this.seats.splice(at < 0 ? this.seats.length : at, 0, seat);
       }
       seat.bird = this.freeBird(seat.bird, seat);
+      this.wear(seat, who.face);
       this.change([]);
       return this.seats.indexOf(seat);
+    }
+    /** A player shows a picture of their own, or none. If it still has to come, the old one stays until then. */
+    wear(seat, id) {
+      id = F.isId(id) ? id : '';
+      seat.want = id && !this.faces.has(id) ? id : '';
+      if (!seat.want) seat.face = id;
+      for (const k of [...this.faces.keys()]) if (!this.seats.some((x) => x.face === k)) this.faces.delete(k);
     }
 
     addBot(level, name, bird) {
@@ -134,7 +152,7 @@
       if (next) { this.crown(next); this.change([]); }
     }
     leave(peer) {
-      for (const x of this.seats.slice()) if (x.peer === peer) this.drop(x);
+      for (const x of this.seats.slice()) if (x.peer === peer) { this.wear(x, ''); this.drop(x); }
       this.change([]);
     }
     drop(x) {
@@ -175,7 +193,18 @@
         case 'me': // your own name and bird, at any time: the game itself does not notice
           if (msg.name !== undefined) me.name = this.unique(clean(msg.name, 14) || me.name, me);
           if (msg.bird !== undefined) me.bird = this.freeBird(whole(msg.bird, 0, BIRDS - 1, me.bird), me);
+          if (msg.face !== undefined) this.wear(me, msg.face);
           return this.show();
+        case 'face': { // a piece of the picture this player wants to wear
+          const d = me.want && msg.id === me.want ? this.parts.add(msg) : null;
+          if (!d) return;
+          this.faces.set(msg.id, d);
+          for (const x of this.seats) if (x.want === msg.id) this.wear(x, msg.id);
+          return this.show();
+        }
+        case 'want': // somebody has not seen that picture yet
+          if (this.faces.has(msg.id)) this.o.tell(peer, { t: 'face', id: msg.id, d: this.faces.get(msg.id) });
+          return;
         case 'next':
           if (this.S && this.S.phase === 'over') this.start(this.S.done);
           return;
@@ -207,6 +236,7 @@
           const x = this.seats[msg.at];
           if (!x || x === me || this.playing) return;
           if (x.peer && x.peer !== peer) this.o.tell(x.peer, { t: 'no', why: 'The host closed your seat.', out: 1 });
+          this.wear(x, '');
           this.drop(x);
           return this.change([]);
         }
@@ -375,7 +405,7 @@
           const a = B.readMove(reply, list);
           if (!a) return fall();
           x.plan = a.plan;
-          if (a.say && !/\blast\b.*\b(feather|card)/i.test(a.say)) this.change([{ e: 'say', s, x: a.say }]); // the call itself is made by the rules, never by chatter
+          if (a.say && !/\blast\b.*\b(feather|card)|sidste.*(fjer|kort)|آخرین.*(پر|کارت)/i.test(a.say)) this.change([{ e: 'say', s, x: a.say }]); // the call itself is made by the rules, never by chatter
           if (live() && !this.move(s, a.m).ok) fall();
         }, (err) => {
           if (this.asking !== job) return;
@@ -400,6 +430,8 @@
           if (x.auto) o.auto = 1;
           if (x.wait) o.wait = 1;
           if (x.wins) o.w = x.wins; // rounds won in this match
+          if (x.face) o.f = x.face;
+          if (x.want) o.fw = x.want;
           return o;
         }),
         g: S ? Object.assign(E.pub(S), { rules: undefined }) : null,
@@ -434,7 +466,11 @@
       const t = new Table(Object.assign({}, o, { code: d.code, rules: d.rules }));
       Object.assign(t, { timer: d.timer, round: d.round, evId: d.evId, ver: d.ver + 1, seats: d.seats, S: d.S });
       t.first = d.seats[d.first] || null;
-      for (const x of t.seats) if (x.kind === 'human') x.offAt = Date.now();
+      for (const x of t.seats) {
+        if (x.kind === 'human') x.offAt = Date.now();
+        if (x.face || x.want) t.wear(x, x.want || x.face); // the pictures are kept apart; what is missing is asked for again
+        if (x.want) x.face = '';
+      }
       if (t.S) {
         t.S.rules = E.cleanRules(t.S.rules); // it may have been saved by an earlier version
         if (t.S.champ === undefined) t.S.champ = t.S.done ? t.S.winner : -1;

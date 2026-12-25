@@ -131,7 +131,7 @@
     const g = make(text), n = g.length + 8;
     let d = '';
     g.forEach((row, y) => row.forEach((on, x) => { if (on) d += `M${x + 4} ${y + 4}h1v1h-1z`; }));
-    return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img" aria-label="QR code"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#1a1230"/></svg>`;
+    return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img" aria-label="${typeof LFLang === 'undefined' ? 'QR code' : LFLang.t('QR code')}"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#1a1230"/></svg>`;
   }
   /** For a terminal: two rows of dots per line of text. */
   function ascii(text) {

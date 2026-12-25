@@ -4,7 +4,7 @@
  * cards are laid out by hand, the rivals follow a script, and the player is
  * asked for one move at a time.
  *
- *   const link = LFDemo.start(3, {name, bird});   // a link, like those in net.js
+ *   const link = LFDemo.start(3, {name, bird, face});   // a link, like those in net.js
  *   link.on.coach = (step) => ...                 // what to say, and what to point at
  *   link.on.nudge = (text) => ...                 // that was not the move asked for
  *   link.begin();
@@ -175,7 +175,7 @@
       next();
     };
     link.begin = () => {
-      table.join('here', { name: who.name, bird: who.bird, tok: 'me' });
+      table.join('here', { name: who.name, bird: who.bird, face: who.face, tok: 'me' });
       table.addBot('normal', 'Mette', who.bird === 2 ? 7 : 2);
       table.addBot('normal', 'Gus', who.bird === 5 ? 1 : 5);
       next();

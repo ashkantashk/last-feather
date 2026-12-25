@@ -2,6 +2,7 @@
   "name": "Last Feather",
   "short_name": "Last Feather",
   "description": "A card game for 2 to 8 players",
+  "lang": "en",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#2a1c45",
