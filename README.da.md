@@ -4,7 +4,7 @@
 
 **Spil her: <https://ashkantashk.github.io/last-feather/>**. Spillet kører i browseren på en iPhone, en Android-telefon eller en computer, på dansk, engelsk og persisk.
 
-![Tre telefoner: startskærmen på dansk, et bord på persisk og valget mellem en fugl og dit eget billede](art/screens.png)
+![Tre telefoner: startskærmen på dansk, et bord på persisk med en spillers eget billede og indstillingerne med musik, lyde og styring af spillet](art/screens.png)
 
 Et kortspil for 2 til 8 spillere. Læg kort af samme flok eller med samme tal, send Vindstød og Storme mod dine modspillere, og meld "Sidste fjer!", før nogen fanger dig. Det er et selvstændigt spil i familie med Olsen, med egne kort, figurer og tegninger. Er du ny? Vælg **Lær at spille**, og prøv det selv.
 
@@ -22,6 +22,10 @@ Et kortspil for 2 til 8 spillere. Læg kort af samme flok eller med samme tal, s
 **Din fugl.** Tryk på navnet med blyanten for at ændre det: på startskærmen, ved bordet eller midt i en runde. Tryk på fuglen for at vælge en anden. Der er tyve, blandt andre en føniks, en ørn, en påfugl og en simurgh ([se dem alle](art/birds.png)).
 
 **Dit eget billede.** Tryk på din fugl og så på **Brug dit eget billede**. Vælg et foto, og flyt det på plads i den runde ramme. Telefonen laver en lille kopi på nogle få kilobyte uden det, der ellers er gemt i fotoet, for eksempel hvor det er taget. Kun de andre ved bordet ser det, og online bliver det sendt krypteret. Den, der har en ældre udgave af spillet, ser din fugl i stedet.
+
+**Musik og lyde.** Tryk på tandhjulet for at åbne indstillingerne. Hvert sprog har sin egen melodi, skrevet til spillet: en engelsk hornpipe, en dansk hopsa og en persisk reng. Musikken følger sproget, eller du vælger selv en af de tre. Musik og lyde har hver sin kontakt og hver sin lydstyrke. Ved et lokalt bord spiller kun værtens telefon musikken, så rummet hører den én gang. Er der ingen lyd på en iPhone, så tjek, at den ikke er på lydløs.
+
+**Styring af spillet.** Den findes også i indstillingerne: spil et kort med ét eller to tryk, sortér hånden efter flok, efter tal eller som kortene kommer, skjul, hvilke kort der passer, lad spillet trække, når du ikke kan gøre andet, og vælg computerfuglenes tempo. På en computer spiller piletasterne og Enter et kort, **D** trækker, **L** melder sidste fjer, **C** fanger nogen, og **M** slår musik og lyde fra og til.
 
 **Hvor længe I spiller.** Før I deler ud, vælger I **Længde**: én runde, et antal runder (flest point vinder, og står det lige i toppen, afgør én runde til det) eller et antal point (den første, der når det, vinder).
 

@@ -158,7 +158,7 @@ final class WebHost {
 
     static String type(String path) {
         return path.endsWith(".html") ? "text/html; charset=utf-8" : path.endsWith(".js") ? "text/javascript; charset=utf-8"
-            : path.endsWith(".css") ? "text/css; charset=utf-8" : path.endsWith(".woff2") ? "font/woff2" : path.endsWith(".png") ? "image/png" : "application/octet-stream";
+            : path.endsWith(".css") ? "text/css; charset=utf-8" : path.endsWith(".woff2") ? "font/woff2" : path.endsWith(".png") ? "image/png" : path.endsWith(".mp3") ? "audio/mpeg" : "application/octet-stream";
     }
 
     static String accept(String key) throws IOException {

@@ -5,3 +5,6 @@ android/build/
 *.idsig
 last-feather.apk
 .DS_Store
+music/strings
+music/__pycache__/
+music/*.wav

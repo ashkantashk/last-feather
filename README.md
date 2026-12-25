@@ -4,7 +4,7 @@
 
 **Play it: <https://ashkantashk.github.io/last-feather/>**. It runs in the browser of an iPhone, an Android phone or a computer, in English, Danish and Persian.
 
-![Three phones: the start screen in Danish, a table in Persian, and choosing a bird or a picture of your own](art/screens.png)
+![Three phones: the start screen in Danish, a table in Persian with a player's own picture, and the settings with music, sounds and game controls](art/screens.png)
 
 A card game for 2 to 8 players. Match by flock colour or number, blow Gusts and Storms at your rivals, and call "Last feather!" before someone catches you. It is an original game in the crazy eights family, with its own deck, characters and art. New to it? Choose **Learn to play** for a hands-on demo.
 
@@ -22,6 +22,10 @@ A card game for 2 to 8 players. Match by flock colour or number, blow Gusts and 
 **Your bird.** Tap the name with the pencil to rename it, on the start screen, at the table or in the middle of a round. Tap the bird to be another one. There are twenty, among them a phoenix, an eagle, a peacock and a simurgh ([see them all](art/birds.png)).
 
 **Your own picture.** Tap your bird, then **Use your own picture**. Choose a photo and move it into the round frame. The phone makes a small copy of a few kilobytes, without anything else that is stored in the photo, such as where it was taken. Only the people at your table see it, and online it travels encrypted. Somebody with an older version of the game sees your bird instead.
+
+**Music and sounds.** Tap the gear for the settings. Each language has a tune of its own, written for this game: an English hornpipe, a Danish hopsa and a Persian reng ([how they were made](music/README.md)). The music follows the language, or you choose one of the three. Music and sounds each have a switch and a volume. At a nearby table only the host's phone plays the music, so that the room hears it once. If an iPhone gives no sound, check that it is not on silent.
+
+**Game controls.** They are in the settings too: play a card with one tap or with two, sort your hand by flock, by number or as the cards come, hide which cards fit, let the game draw when there is nothing else you can do, and choose how fast the computer birds play. On a computer the arrow keys and Enter play a card, **D** draws, **L** calls the last feather, **C** catches somebody, and **M** switches music and sounds off and on.
 
 **How long you play.** Before the deal, choose **Play for**: one round, a number of rounds (most points wins, and a tie at the top is settled by one more round), or a number of points (first to reach it wins).
 
@@ -153,6 +157,8 @@ To try your own policy, change `choose()` in `agents/agent.py`. It receives the 
 | `public/js/art.js`, `ui.js`, `sound.js`, `qr.js` | what you see and hear |
 | `public/js/lang.js`, `words.js` | the languages, and every sentence in Danish and Persian |
 | `public/js/face.js` | players' own pictures |
+| `public/js/music.js`, `public/music/` | the player for the music, and the three tunes |
+| `music/` | the scores, and the instruments that play them |
 | `server/server.js` | the page and the tables, over HTTP and WebSocket |
 | `android/` | the app: Bluetooth, hosting for nearby browsers, and a Wi-Fi of its own |
 
@@ -160,4 +166,4 @@ To try your own policy, change `choose()` in `agents/agent.py`. It receives the 
 
 `./pages.sh` puts what is in `public/` on the web page. GitHub serves the page from the `gh-pages` branch.
 
-The code is under the MIT License. The fonts, Shrikhand, Figtree, Lalezar and Vazirmatn, are under the SIL Open Font License; see `public/fonts/OFL.txt`. The code reader is [jsQR](https://github.com/cozmo/jsQR), under the Apache License 2.0; see `public/js/jsqr.LICENSE.txt`.
+The code is under the MIT License. The fonts, Shrikhand, Figtree, Lalezar and Vazirmatn, are under the SIL Open Font License; see `public/fonts/OFL.txt`. The recorded instruments in the music come from the MuseScore General SoundFont, under the MIT License; see `public/music/CREDITS.txt`. The code reader is [jsQR](https://github.com/cozmo/jsQR), under the Apache License 2.0; see `public/js/jsqr.LICENSE.txt`.

@@ -28,6 +28,10 @@ function said() {
     const at = ui.indexOf('const ' + name + ' = '), list = eval(ui.slice(ui.indexOf('[', at), ui.indexOf('];', at) + 1)); // eslint-disable-line no-eval
     for (const x of list) for (const y of Array.isArray(x) ? x.slice(1) : [x]) put(y, 'ui.js ' + name);
   }
+  for (const m of ui.matchAll(new RegExp("\\[(?:true|false|'[a-z]+'), " + STR + '\\]', 'g'))) if (/^[A-Z]/.test(m[1])) put(plain(m[1]), 'ui.js choice');
+  for (const m of ui.matchAll(new RegExp('\\bkey\\(\\[[^\\]]*\\], ' + STR, 'g'))) put(plain(m[1]), 'ui.js key');
+  const tunes = ui.indexOf('const ABOUT = ');
+  for (const x of Object.values(eval('(' + ui.slice(ui.indexOf('{', tunes), ui.indexOf('};', tunes) + 1) + ')'))) for (const y of x) put(y, 'ui.js ABOUT'); // eslint-disable-line no-eval
   for (const fn of ['part', 'worth', 'cost', 'row', 'say']) for (const m of ui.matchAll(new RegExp('\\b' + fn + '\\((.*)\\)', 'g'))) for (const s of m[1].matchAll(new RegExp(STR, 'g'))) if (/^[A-Z0-9=+][^#.]* /.test(plain(s[1])) && !/className|margin|:/.test(s[1])) put(plain(s[1]), 'ui.js ' + fn);
   for (const x of D.LESSONS) { put(x.title, 'lesson'); put(x.about, 'lesson'); for (const s of x.steps) for (const k of ['say', 'hint']) if (s[k]) put(s[k], 'lesson ' + x.title); }
   for (const m of read('public/js/demo.js').matchAll(new RegExp('[?:|] ' + STR, 'g'))) if (/ /.test(m[1]) && /^[A-Z]/.test(m[1])) put(plain(m[1]), 'demo.js');

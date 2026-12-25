@@ -8,8 +8,8 @@
 const COPY = 'last-feather', MOMENT = 2500, LONG = 12000, REST = 60000;
 const FILES = ['./', 'css/style.css', 'icon.png', 'icon-512.png', ...['', '.da', '.fa'].map((x) => `manifest${x}.webmanifest`),
   ...['shrikhand', 'figtree', 'lalezar', 'vazirmatn'].map((x) => `fonts/${x}.woff2`),
-  ...['env', 'lang', 'words', 'engine', 'bots', 'face', 'table', 'art', 'qr', 'demo', 'sound', 'relay', 'near', 'jsqr', 'net', 'ui'].map((x) => `js/${x}.js`)];
-const FIXED = /(jsqr\.js|\.woff2|\.png)$/; // these never change: the copy will do
+  ...['env', 'lang', 'words', 'engine', 'bots', 'face', 'table', 'art', 'qr', 'demo', 'sound', 'music', 'relay', 'near', 'jsqr', 'net', 'ui'].map((x) => `js/${x}.js`)];
+const FIXED = /(jsqr\.js|\.woff2|\.png|\.mp3)$/; // these never change: the copy will do. A tune is kept once it has been played, see music.js
 let gone = 0; // until then, no need to ask the network
 
 /** The whole set, or nothing: files of two versions do not go together. */

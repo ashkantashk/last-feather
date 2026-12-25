@@ -5,6 +5,7 @@ import android.bluetooth.BluetoothAdapter;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -62,6 +63,7 @@ public final class MainActivity extends Activity implements Hub.Page, WebHost.Fi
         getWindow().setNavigationBarColor(0xff2a1c45);
         if (!night) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
 
+        setVolumeControlStream(AudioManager.STREAM_MUSIC); // the keys on the side are for the music and the sounds
         web = new WebView(this);
         web.setBackgroundColor(0xff2a1c45);
         WebSettings s = web.getSettings();

@@ -19,7 +19,7 @@ const { Table, newCode } = require('../public/js/table.js');
 const QR = require('../public/js/qr.js');
 
 const ROOT = path.join(__dirname, '..', 'public');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json' };
 const MAX_TABLES = 500, MAX_MESSAGE = 8192;
 const pace = Number(process.env.PACE) || 1;
 let port = Number(process.env.PORT || process.argv[2]) || 8080;
