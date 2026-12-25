@@ -18,6 +18,7 @@
  *   room.presence({g: 1});                          // what the others see of me
  *   room.onPeers(({peers, joined, left}) => ...);
  *   room.onConnection((ok) => ...);
+ *   room.shout(data), room.onShout((data) => ...);  // a single message to everybody; it may get lost
  *   room.leave();
  */
 (function (root, make) {
@@ -150,12 +151,13 @@
    *   {p, c, n, d}   page p has presence d; n counts its changes
    *   {p, c, n}      still here, and n is the latest
    *   {p, c, n, h}   I am new, or missed something: tell me yours
+   *   {p, c, n, m}   a single message
    *   {p, c, x: 1}   from the relay: connection c of p broke
    *   {p, c, x: 2}   p left
    */
   async function enter(urls, name, WS) {
     const { topic, key } = await secret(name), subtle = root.crypto.subtle;
-    const self = random(12), peers = new Map(), watchers = new Set(), wires = new Set();
+    const self = random(12), peers = new Map(), watchers = new Set(), wires = new Set(), ears = new Set();
     let mine = {}, n = 0, closed = false, ok = false, news = { joined: [], left: [], updated: [] };
     let telling = 0, pushing = 0, asked = 0, waiting = 0, looked = Date.now();
 
@@ -218,6 +220,7 @@
         x.seen = Date.now();
         if (!(x.on.get(L) > m.c)) x.on.set(L, m.c);
         if (m.h) push();
+        if (m.m !== undefined) return ears.forEach((f) => f(m.m));
         if (m.n > x.n) {
           if (m.d && typeof m.d === 'object') {
             news[x.d ? 'updated' : 'joined'].push({ peer: m.p, sameTab: false, presence: m.d });
@@ -265,6 +268,8 @@
         return Promise.resolve();
       },
       onPeers(f) { watchers.add(f); setTimeout(() => { if (watchers.has(f)) { const all = list(); f({ peers: all, joined: all, left: [], updated: [] }); } }, 1); return () => watchers.delete(f); },
+      shout: (m) => send({ m }),
+      onShout(f) { ears.add(f); return () => ears.delete(f); },
       onConnection(f) { wires.add(f); setTimeout(() => { if (wires.has(f)) f(ok); }, 1); return () => wires.delete(f); },
       leave,
       lines, // for the tests

@@ -1,8 +1,10 @@
 # Last Feather
 
-**Play it: <https://ashkantashk.github.io/last-feather/>**. It runs in the browser of an iPhone, an Android phone or a computer.
+[Dansk](README.da.md) · [فارسی](README.fa.md)
 
-![Three phones: twenty birds to choose from, a +2 that can be answered with a +4, and the guide to points and penalties](art/screens.png)
+**Play it: <https://ashkantashk.github.io/last-feather/>**. It runs in the browser of an iPhone, an Android phone or a computer, in English, Danish and Persian.
+
+![Three phones: the start screen in Danish, a table in Persian, and choosing a bird or a picture of your own](art/screens.png)
 
 A card game for 2 to 8 players. Match by flock colour or number, blow Gusts and Storms at your rivals, and call "Last feather!" before someone catches you. It is an original game in the crazy eights family, with its own deck, characters and art. New to it? Choose **Learn to play** for a hands-on demo.
 
@@ -15,7 +17,11 @@ A card game for 2 to 8 players. Match by flock colour or number, blow Gusts and 
 | On the same Wi-Fi or hotspot, without internet | the page, **Play nearby** | the page, opened once before |
 | Over Bluetooth | the Android app | the Android app |
 
+**Language.** The game starts in the language of the phone. To change it, use the switch at the top of the start screen or behind the **?** button, also in the middle of a round. Everybody at a table can have a language of their own.
+
 **Your bird.** Tap the name with the pencil to rename it, on the start screen, at the table or in the middle of a round. Tap the bird to be another one. There are twenty, among them a phoenix, an eagle, a peacock and a simurgh ([see them all](art/birds.png)).
+
+**Your own picture.** Tap your bird, then **Use your own picture**. Choose a photo and move it into the round frame. The phone makes a small copy of a few kilobytes, without anything else that is stored in the photo, such as where it was taken. Only the people at your table see it, and online it travels encrypted. Somebody with an older version of the game sees your bird instead.
 
 **How long you play.** Before the deal, choose **Play for**: one round, a number of rounds (most points wins, and a tie at the top is settled by one more round), or a number of points (first to reach it wins).
 
@@ -107,7 +113,7 @@ docker build -t last-feather . && docker run -p 8080:8080 last-feather
 
 ## Bluetooth and the Android app
 
-Download [last-feather.apk](https://ashkantashk.github.io/last-feather/last-feather.apk) on an Android phone (version 6 or newer) and open it. Android asks you to allow installing from that source. Then choose **Play nearby**:
+Download [last-feather.apk](https://ashkantashk.github.io/last-feather/last-feather.apk) on an Android phone (version 6 or newer) and open it. Android asks you to allow installing from that source. To update, install the new version over the old one. Then choose **Play nearby**:
 
 - One phone opens the table. Android asks to make it visible for five minutes.
 - Phones with the app choose **Look for a table over Bluetooth**.
@@ -145,11 +151,13 @@ To try your own policy, change `choose()` in `agents/agent.py`. It receives the 
 | `public/sw.js` | keeps the game on the device, for when there is no internet |
 | `public/js/demo.js` | the four lessons behind "Learn to play" |
 | `public/js/art.js`, `ui.js`, `sound.js`, `qr.js` | what you see and hear |
+| `public/js/lang.js`, `words.js` | the languages, and every sentence in Danish and Persian |
+| `public/js/face.js` | players' own pictures |
 | `server/server.js` | the page and the tables, over HTTP and WebSocket |
 | `android/` | the app: Bluetooth, hosting for nearby browsers, and a Wi-Fi of its own |
 
-`npm test` runs the tests (Node.js 22), and `npm run arena` lets the bots play each other. There is no build step: edit a file in `public/` and reload.
+`npm test` runs the tests (Node.js 22), and `npm run arena` lets the bots play each other. There is no build step: edit a file in `public/` and reload. To improve a translation, change the line in `public/js/words.js`; the tests notice a sentence that is missing.
 
 `./pages.sh` puts what is in `public/` on the web page. GitHub serves the page from the `gh-pages` branch.
 
-The code is under the MIT License. The fonts, Shrikhand and Figtree, are under the SIL Open Font License; see `public/fonts/OFL.txt`. The code reader is [jsQR](https://github.com/cozmo/jsQR), under the Apache License 2.0; see `public/js/jsqr.LICENSE.txt`.
+The code is under the MIT License. The fonts, Shrikhand, Figtree, Lalezar and Vazirmatn, are under the SIL Open Font License; see `public/fonts/OFL.txt`. The code reader is [jsQR](https://github.com/cozmo/jsQR), under the Apache License 2.0; see `public/js/jsqr.LICENSE.txt`.

@@ -6,8 +6,9 @@
  * request: it just never answers. So the network gets a moment for the page
  * itself, and if it misses that, everything comes from the copy straight away. */
 const COPY = 'last-feather', MOMENT = 2500, LONG = 12000, REST = 60000;
-const FILES = ['./', 'css/style.css', 'icon.png', 'icon-512.png', 'manifest.webmanifest', 'fonts/shrikhand.woff2', 'fonts/figtree.woff2',
-  ...['env', 'engine', 'bots', 'table', 'art', 'qr', 'demo', 'sound', 'relay', 'near', 'jsqr', 'net', 'ui'].map((x) => `js/${x}.js`)];
+const FILES = ['./', 'css/style.css', 'icon.png', 'icon-512.png', ...['', '.da', '.fa'].map((x) => `manifest${x}.webmanifest`),
+  ...['shrikhand', 'figtree', 'lalezar', 'vazirmatn'].map((x) => `fonts/${x}.woff2`),
+  ...['env', 'lang', 'words', 'engine', 'bots', 'face', 'table', 'art', 'qr', 'demo', 'sound', 'relay', 'near', 'jsqr', 'net', 'ui'].map((x) => `js/${x}.js`)];
 const FIXED = /(jsqr\.js|\.woff2|\.png)$/; // these never change: the copy will do
 let gone = 0; // until then, no need to ask the network
 

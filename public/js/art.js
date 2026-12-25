@@ -3,12 +3,16 @@
  *   LFArt.sprite()            the shared shapes; put once in the page
  *   LFArt.card(id)            a card face, viewBox 100 x 148
  *   LFArt.back()              a card back
- *   LFArt.bird(kind, n, o)    a bird on a wire with n feathers fanned behind it
+ *   LFArt.bird(kind, n, o)    a bird on a wire with n feathers fanned behind it, or
+ *                             a player's own picture (o.face, see face.js) in its place
+ *   LFArt.name(id)            what a card is called, in the language of the page
  *   LFArt.mark(flock)         the small sign of a flock, so colour is never the only clue
  */
 (function (root) {
   'use strict';
-  const E = root.LFEngine;
+  const E = root.LFEngine, L = root.LFLang;
+  const num = (n) => (L ? L.num(n) : String(n));
+  const far = () => !!L && L.now === 'fa'; // Persian digits are drawn smaller and look different
 
   // ---- flocks ----------------------------------------------------------
 
@@ -74,13 +78,14 @@
   };
 
   // What stands where the number would be. 100 units wide, on a 46-unit line.
+  const plus = (n) => () => `<text x="6" y="45" font-size="${far() ? 51 : 42}">+${num(n)}</text>`;
   const SIGN = {
     perch: '<text x="9" y="43" font-size="40">Zz</text>',
     cross: '<g fill="none" stroke="var(--ink)" stroke-width="5.500" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21h27l-8-8M39 36H12l8 8"/></g>',
-    gust: '<text x="6" y="45" font-size="42">+2</text>',
+    gust: plus(2),
     magpie: '<path d="M10 42C6 28 12 14 27 9c3 14-3 27-17 33Z" fill="var(--ink)"/><path d="M8 47C13 34 18 23 24 14" stroke="var(--c)" stroke-width="2.400" fill="none" stroke-linecap="round"/><path d="M27 34h17M37 26l8 8-8 8" stroke="var(--ink)" stroke-width="5.500" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
     mixed: `<g transform="translate(26 28)">${[0, 1, 2, 3].map((i) => `<path d="M0 0V-18A18 18 0 0 1 18 0Z" fill="${FLOCK[i].c}" transform="rotate(${i * 90})"/>`).join('')}<circle r="6" fill="#fffaf2"/></g>`,
-    storm: '<text x="6" y="45" font-size="42">+4</text>',
+    storm: plus(4),
   };
 
   const paint = (f) => { const x = FLOCK[f]; return `--c:${x.c};--lt:${x.lt};--dk:${x.dk};--ink:${x.ink}`; };
@@ -94,19 +99,27 @@
     }${sym('art-back', '0 0 100 148', `<rect width="100" height="148" fill="#2b2148"/><circle cx="50" cy="74" r="33" fill="#ff8a5b"/>
       <path d="M-6 92C20 84 34 96 56 90s36-10 52-2v66H-6Z" fill="#3d2f66"/><path d="M-6 108c26-8 44 6 66 0s34-8 48-2v50H-6Z" fill="#211a3a"/>
       ${[-40, -20, 0, 20, 40].map((a) => plume('#fffaf2', `translate(50 112) rotate(${a}) scale(1.120)`, '#2b2148')).join('')}
-      <circle cx="50" cy="114" r="6" fill="#ff8a5b"/>`)}</svg>`;
+      <circle cx="50" cy="114" r="6" fill="#ff8a5b"/>`)}<clipPath id="art-face"><circle cx="70" cy="80" r="43"/></clipPath></svg>`;
+  }
+
+  function name(id) {
+    const c = E.CARDS[id], what = E.NAMES[c.k];
+    if (!L) return E.cardName(id);
+    if (c.f === E.ANY) return L.t(what);
+    return L.t(c.k === 'num' ? '{flock} {n}' : '{flock} {card}', { flock: L.t(E.FLOCKS[c.f]), n: c.n, card: what && L.t(what) });
   }
 
   function card(id) {
     const c = E.CARDS[id];
-    const f = c.f, num = c.k === 'num';
-    // 6 and 9 carry a line, so neither is ever read as the other
-    const sign = num
-      ? `<text x="9" y="47" font-size="50">${c.n}</text>${c.n === 6 || c.n === 9 ? '<path d="M11 54h24" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/>' : ''}`
-      : SIGN[c.k];
-    return `<svg class="face" viewBox="0 0 100 148" style="${paint(f)}" role="img" aria-label="${E.cardName(id)}"><rect width="100" height="148" fill="var(--c)"/>
-      <use href="#art-${num ? 'fe' + f : 'pic-' + c.k}" width="100" height="148"/><g fill="var(--ink)" class="sign">${sign}</g>${
-      f < 4 ? `<use href="#art-m${f}" x="9" y="${num ? 62 : 58}" width="21" height="21" fill="var(--ink)"/>` : ''}</svg>`;
+    const f = c.f, plain = c.k === 'num';
+    // Upside down, 6 looks like 9, and in Persian 7 looks like 8. Those carry a line, so neither is ever read as the other.
+    const pair = far() ? [7, 8] : [6, 9], sign = SIGN[c.k];
+    const mark = plain
+      ? `<text x="9" y="${far() ? 48 : 47}" font-size="${far() ? 62 : 50}">${num(c.n)}</text>${pair.includes(c.n) ? '<path d="M11 54h24" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/>' : ''}`
+      : typeof sign === 'function' ? sign() : sign;
+    return `<svg class="face" viewBox="0 0 100 148" style="${paint(f)}" role="img" aria-label="${name(id)}"><rect width="100" height="148" fill="var(--c)"/>
+      <use href="#art-${plain ? 'fe' + f : 'pic-' + c.k}" width="100" height="148"/><g fill="var(--ink)" class="sign">${mark}</g>${
+      f < 4 ? `<use href="#art-m${f}" x="9" y="${plain ? 62 : 58}" width="21" height="21" fill="var(--ink)"/>` : ''}</svg>`;
   }
   const back = () => '<svg class="face" viewBox="0 0 100 148" aria-hidden="true"><use href="#art-back" width="100" height="148"/></svg>';
   const mark = (f, cls) => `<svg class="mark ${cls || ''}" viewBox="0 0 24 24" aria-hidden="true"><use href="#art-m${f}"/></svg>`;
@@ -235,11 +248,13 @@
 
   /**
    * o.mood: '' | 'glad' | 'worried'. With one feather left the bird is bald:
-   * everyone at the table can see it.
+   * everyone at the table can see it. o.face: a picture instead of the bird, which
+   * then lends it its feathers and wings. Only a picture that passed LFFace.ok().
    */
   function bird(kind, n, o) {
     const b = BIRDS[kind] || BIRDS[0], mood = (o && o.mood) || '';
     const bald = n === 1 && !(o && o.dressed);
+    if (o && o.face) return portrait(b, n, o.face, bald, mood);
     const skin = '#f7bfae', dark = '#e39a88';
     const tuck = bald
       ? `<g stroke="${dark}" stroke-width="2.500" stroke-linecap="round" fill="none"><path d="M50 98l3 4M64 104l3 4M80 100l3 4M90 92l3 4M58 114l3 4M74 116l3 4M88 110l3 4M44 88l3 4"/></g>`
@@ -247,12 +262,23 @@
     const w = bald ? wing(dark) : wing(b.wing[0], b.wing[1]);
     const shade = 'M111 83C112 113 95 129 70 129C58 129 48 125 41 119C74 122 98 100 98 50C106 58 110 70 111 83Z';
     return `<svg class="bird" viewBox="0 0 140 150" aria-hidden="true"><g class="fan">${fan(n, b.fan, b.quill)}</g><g class="bod">
-      <path d="M58 126v9M52 137c2-3 4-3 6-2 2-1 4-1 6 2M82 126v9M76 137c2-3 4-3 6-2 2-1 4-1 6 2" stroke="#e78a2b" stroke-width="4" stroke-linecap="round" fill="none"/>
+      ${FEET}
       ${bald ? '' : b.top || ''}<path d="${BODY}" fill="${bald ? skin : b.body}"${b.line && !bald ? ` stroke="${b.line}" stroke-width="2"` : ''}/>${tuck}
       <path d="${shade}" fill="#1a0f2e" opacity=".12"/>${w}${b.face}${
-      bald ? '<path d="M44 48q4-5 9-4M96 48q-4-5-9-4" stroke="#8a4a3c" stroke-width="3.500" stroke-linecap="round" fill="none"/><path d="M104 48c4 6 6 9 6 12a5 5 0 0 1-10 0c0-3 1-6 4-12Z" fill="#7fd0e8"/>' : ''}${
-      mood === 'glad' ? '<g fill="#ffd04a"><path d="M22 40l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM118 30l2.500 6 6 2.500-6 2.500-2.500 6-2.500-6-6-2.500 6-2.500z"/></g>' : ''}</g></svg>`;
+      bald ? '<path d="M44 48q4-5 9-4M96 48q-4-5-9-4" stroke="#8a4a3c" stroke-width="3.500" stroke-linecap="round" fill="none"/>' + SWEAT : ''}${mood === 'glad' ? STARS : ''}</g></svg>`;
+  }
+  const FEET = '<path d="M58 126v9M52 137c2-3 4-3 6-2 2-1 4-1 6 2M82 126v9M76 137c2-3 4-3 6-2 2-1 4-1 6 2" stroke="#e78a2b" stroke-width="4" stroke-linecap="round" fill="none"/>';
+  const SWEAT = '<path d="M104 48c4 6 6 9 6 12a5 5 0 0 1-10 0c0-3 1-6 4-12Z" fill="#7fd0e8"/>';
+  const STARS = '<g fill="#ffd04a"><path d="M22 40l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM118 30l2.500 6 6 2.500-6 2.500-2.500 6-2.500-6-6-2.500 6-2.500z"/></g>';
+
+  /** A picture in a round frame, sitting on the wire like everybody else. */
+  function portrait(b, n, face, bald, mood) {
+    const rim = bald ? '#f7bfae' : b.body, w = bald ? wing('#e39a88') : wing(b.wing[0], b.wing[1]);
+    return `<svg class="bird own" viewBox="0 0 140 150" aria-hidden="true"><g class="fan">${fan(n, b.fan, b.quill)}</g><g class="bod">
+      ${FEET}<circle cx="70" cy="80" r="49" fill="${rim}"/><circle cx="70" cy="80" r="45" fill="#fffaf2"/>
+      <image href="data:image/jpeg;base64,${face}" x="27" y="37" width="86" height="86" preserveAspectRatio="xMidYMid slice" clip-path="url(#art-face)"/>
+      <g transform="translate(70 80) scale(1.13 1) translate(-70 -78)">${w}</g>${bald ? SWEAT : ''}${mood === 'glad' ? STARS : ''}</g></svg>`;
   }
 
-  root.LFArt = { FLOCK, BIRDS: BIRDS.map((b) => b.name), sprite, card, back, mark, bird, paint, plume };
+  root.LFArt = { FLOCK, BIRDS: BIRDS.map((b) => b.name), sprite, card, name, back, mark, bird, paint, plume };
 })(typeof self !== 'undefined' ? self : this);

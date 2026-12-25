@@ -1,0 +1,15 @@
+{
+  "name": "آخرین پر",
+  "short_name": "آخرین پر",
+  "description": "یک بازی کارتی برای ۲ تا ۸ نفر",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#2a1c45",
+  "theme_color": "#8ad3d3",
+  "icons": [
+    { "src": "icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

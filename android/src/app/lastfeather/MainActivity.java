@@ -13,6 +13,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -33,7 +34,7 @@ import java.util.List;
  */
 public final class MainActivity extends Activity implements Hub.Page, WebHost.Files, Hotspot.Told {
     private static final String HOME = "https://appassets.androidplatform.net/";
-    private static final int ASK = 1, VISIBLE = 2, TURN_ON = 3;
+    private static final int ASK = 1, VISIBLE = 2, TURN_ON = 3, PICTURE = 4;
 
     private WebView web;
     private Hub hub;
@@ -41,6 +42,7 @@ public final class MainActivity extends Activity implements Hub.Page, WebHost.Fi
     private Radio radio;
     private Runnable then;    // what to do once the person has answered
     private String sorry;     // what to say if the answer is no
+    private ValueCallback<Uri[]> picture; // the page is waiting for a picture of the player's
     private int port;
     private Hotspot hotspot;  // the Wi-Fi this phone makes for the others, while there is one
     private String wifiName = "", wifiPassword = "", told = "";
@@ -84,6 +86,15 @@ public final class MainActivity extends Activity implements Hub.Page, WebHost.Fi
                 return true;
             }
         });
+        web.setWebChromeClient(new WebChromeClient() { // a WebView opens no gallery by itself
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> answer, FileChooserParams wish) {
+                if (picture != null) picture.onReceiveValue(null);
+                picture = answer;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+                try { startActivityForResult(i, PICTURE); } catch (RuntimeException e) { picture = null; return false; }
+                return true;
+            }
+        });
         web.addJavascriptInterface(new Native(), "LFNative");
         setContentView(web);
         web.loadUrl(HOME);
@@ -103,7 +114,7 @@ public final class MainActivity extends Activity implements Hub.Page, WebHost.Fi
     /** Send a link with any app on this phone that can. */
     private void handOut(String text) {
         Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
-        try { startActivity(Intent.createChooser(i, "Last Feather")); } catch (RuntimeException e) { fail("Nothing here can send a link."); }
+        try { startActivity(Intent.createChooser(i, getString(R.string.app))); } catch (RuntimeException e) { fail("Nothing here can send a link."); }
     }
 
     // ---- hosting and joining ---------------------------------------------
@@ -210,7 +221,13 @@ public final class MainActivity extends Activity implements Hub.Page, WebHost.Fi
         if (ok) go();
         else { then = null; fail(sorry); }
     }
-    @Override protected void onActivityResult(int code, int result, Intent data) { if (code == VISIBLE || code == TURN_ON) go(); }
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        if (code == VISIBLE || code == TURN_ON) go();
+        if (code != PICTURE || picture == null) return;
+        Uri chosen = result == RESULT_OK && data != null ? data.getData() : null;
+        picture.onReceiveValue(chosen == null ? null : new Uri[] {chosen});
+        picture = null;
+    }
     private void go() { Runnable r = then; then = null; if (r != null) r.run(); }
 
     // ---- the page --------------------------------------------------------
